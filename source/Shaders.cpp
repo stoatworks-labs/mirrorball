@@ -139,7 +139,10 @@ const vec2 kDots[ 6 ] = vec2[ 6 ]( vec2( 0.58, 0.0 ), vec2( 0.29, 0.50229 ), vec
 
 //The clip at uv (0..1 of its picture), linear and premultiplied, filtered
 //by hand: the host's bilinear filter would blend a transparent texel's
-//colour into its neighbours before the alpha could hide it.
+//colour into its neighbours before the alpha could hide it. An effect's
+//input is PREMULTIPLIED in Resolume: each texel's own colour (held to its
+//alpha, so a transparent one carries none) is linearised, then premultiplied
+//again in linear light.
 vec3 clipAt( vec2 uv )
 {
 	ivec2 size = textureSize( InputTexture, 0 );
@@ -154,7 +157,9 @@ vec3 clipAt( vec2 uv )
 		vec4 t   = texelFetch( InputTexture, clamp( i0 + o, ivec2( 0 ), last ), 0 );
 		float wx = o.x == 1 ? f.x : 1.0 - f.x;
 		float wy = o.y == 1 ? f.y : 1.0 - f.y;
-		sum += ( wx * wy * clamp( t.a, 0.0, 1.0 ) ) * toLinear( clamp( t.rgb, 0.0, 1.0 ) );
+		float ta = clamp( t.a, 0.0, 1.0 );
+		vec3 own = ta > 0.0 ? min( clamp( t.rgb, 0.0, 1.0 ), vec3( ta ) ) / ta : vec3( 0.0 );
+		sum += ( wx * wy * ta ) * toLinear( own );
 	}
 	return sum;
 }
@@ -259,6 +264,14 @@ uniform int ClipAs;//0 Surface, 1 Gobo
 uniform sampler2D InputTexture;
 uniform float MixAmount;
 uniform ivec4 Viewport;
+//0: the whole frame here. 1: the irradiance alone (as kHookRaw writes it),
+//into a buffer coarser than the frame, the ball left out so the wall behind
+//it is lit. 2: the frame, its irradiance read from that buffer (CoarseE)
+//instead of gathered: the Over's path when the governor finds the gather too
+//slow. 3: the source's: the whole picture drawn coarse (stage 0 into the
+//buffer), read back bilinearly.
+uniform int Stage;
+uniform sampler2D CoarseE;
 
 out vec4 fragColour;
 
@@ -518,6 +531,11 @@ bool ball( vec3 o, vec3 w, out vec3 display )
 void main()
 {
 	vec2 pix  = gl_FragCoord.xy - vec2( Viewport.xy );
+	if( Stage == 3 )
+	{
+		fragColour = texture( CoarseE, pix / vec2( Viewport.zw ) );
+		return;
+	}
 	vec4 clip = vec4( 0.0 );
 	if( IsOver != 0 )
 	{
@@ -542,7 +560,7 @@ void main()
 	{
 		vec3 w = normalize( Forward + ndc.x * TanHalf.x * Right + ndc.y * TanHalf.y * Up );
 		vec3 seen;
-		if( ball( Eye, w, seen ) )
+		if( Stage != 1 && ball( Eye, w, seen ) )
 		{
 			bool measuring = ( Hooks & ( kHookRaw | kHookGoboOut | kHookSpotsOnly ) ) != 0;
 			fragColour     = measuring ? vec4( 0.0 ) : vec4( toCode( min( seen, vec3( 1.0 ) ) ), 1.0 );
@@ -570,18 +588,24 @@ void main()
 		foot      = tExit * 2.0 * TanHalf.y / float( Viewport.w ) / max( abs( dot( N, w ) ), 0.2 );
 	}
 
-	float covSum, visited, gcov;
-	vec3 gob;
-	vec3 E = gather( P, N, foot, covSum, visited, gob, gcov );
-	if( !hooked( kHookSpotsOnly ) )
+	float covSum = 0.0, visited = 0.0, gcov = 0.0;
+	vec3 gob = vec3( 0.0 );
+	vec3 E;
+	if( Stage == 2 )
+		E = texture( CoarseE, pix / vec2( Viewport.zw ) ).rgb;
+	else
 	{
-		vec3 sg;
-		float sc;
-		E += spill( P, N, foot, sg, sc );
-		if( gcov <= 0.0 )
+		E = gather( P, N, foot, covSum, visited, gob, gcov );
+		if( !hooked( kHookSpotsOnly ) )
 		{
-			gob  = sg;
-			gcov = sc;
+			vec3 sg;
+			float sc;
+			E += spill( P, N, foot, sg, sc );
+			if( gcov <= 0.0 )
+			{
+				gob  = sg;
+				gcov = sc;
+			}
 		}
 	}
 	if( hooked( kHookGoboOut ) )
@@ -603,25 +627,28 @@ void main()
 		fragColour = vec4( toCode( min( albedo * light, vec3( 1.0 ) ) ), 1.0 );
 		return;
 	}
-	float m = clamp( MixAmount, 0.0, 1.0 );
-	float a = clamp( clip.a, 0.0, 1.0 );
+	//The clip is PREMULTIPLIED (an effect's input in Resolume), and so is
+	//what this writes. Its colour is held to its alpha, so a transparent
+	//pixel carries none, whatever the host left under it.
+	float m  = clamp( MixAmount, 0.0, 1.0 );
+	float a  = clamp( clip.a, 0.0, 1.0 );
+	vec3 pre = hooked( kHookAlphaUnmasked ) ? clamp( clip.rgb, 0.0, 1.0 ) : min( clamp( clip.rgb, 0.0, 1.0 ), vec3( a ) );
 	if( ClipAs == 0 )
 	{
 		//Surface: the clip is the wall. Its alpha is the wall's: no surface,
-		//no light, and nothing under a transparent pixel shows.
-		vec3 lit = toCode( min( toLinear( clamp( clip.rgb, 0.0, 1.0 ) ) * light, vec3( 1.0 ) ) );
-		vec3 rgb = mix( clip.rgb, lit, m );
-		if( a <= 0.0 && !hooked( kHookAlphaUnmasked ) )
-			rgb = vec3( 0.0 );
-		fragColour = vec4( rgb, a );
+		//no light, and nothing under a transparent pixel shows. Its own
+		//colour is lit, then premultiplied again, so a soft edge is lit as
+		//the opaque pixel beside it is and is never brighter than its alpha.
+		vec3 own   = a > 0.0 ? pre / a : pre;
+		vec3 lit   = toCode( min( toLinear( own ) * light, vec3( 1.0 ) ) );
+		fragColour = vec4( mix( pre, lit * a, m ), a );
 		return;
 	}
-	//Gobo: the room is opaque wherever Mix shows it; the mix is premultiplied
-	//so nothing under a transparent pixel shows at any Mix.
+	//Gobo: the room is opaque wherever Mix shows it, the clip under it,
+	//premultiplied in and out.
 	vec3 room  = toCode( min( vec3( WallAlbedo ) * light, vec3( 1.0 ) ) );
 	float aOut = hooked( kHookAlphaThrough ) ? a : mix( a, 1.0, m );
-	vec3 pre   = clamp( clip.rgb, 0.0, 1.0 ) * a * ( 1.0 - m ) + room * m;
-	fragColour = vec4( aOut > 0.0 ? pre / aOut : vec3( 0.0 ), aOut );
+	fragColour = vec4( pre * ( 1.0 - m ) + room * m, aOut );
 }
 )";
 

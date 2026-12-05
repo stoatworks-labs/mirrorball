@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Preset name="Star Gobo Close-up" uniqueId="MR01" className="SW Mirrorball">
+  <versionInfo name="Resolume Arena" majorVersion="7" minorVersion="29" microVersion="0" revision="33052"/>
+  <VideoSource storage="0" name="VideoSource" type="GeneratorVideoSource">
+    <RenderPass name="SW Mirrorball" type="FFGLGenerator" uniqueTypeId="MR01" uniqueId="5984127193226" baseType="Generator">
+      <Params name="Params">
+        <ParamRange name="Diameter" T="DOUBLE" default="0.375" value="0.375">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Facet Size" T="DOUBLE" default="0.5" value="0.7427">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Missing" T="DOUBLE" default="0" value="0">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Seed" T="DOUBLE" default="1" value="1">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Motor" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamRange name="Speed" T="DOUBLE" default="0.6000000238418579" value="0.6">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Step On" T="FLOAT" default="1" value="1" storeChoices="0"/>
+        <ParamRange name="Step Angle" T="DOUBLE" default="0.6018143892288208" value="0.6018">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Glide" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Beam" T="DOUBLE" default="0.2222222238779068" value="0.2222">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Throw" T="DOUBLE" default="0.7686218023300171" value="0.2314">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Elevation" T="DOUBLE" default="0.5555555820465088" value="0.5556">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Bearing" T="DOUBLE" default="0.7083333134651184" value="0.9583">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Gobo" T="FLOAT" default="0" value="3" storeChoices="0"/>
+        <ParamChoice name="Colour" T="FLOAT" default="0" value="4" storeChoices="0"/>
+        <ParamRange name="Room" T="DOUBLE" default="0.25" value="0.25">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="View" T="FLOAT" default="0" value="1" storeChoices="0"/>
+        <ParamRange name="Room Light" T="DOUBLE" default="0.029999999329447746" value="0.02">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Exposure" T="DOUBLE" default="0.5" value="0.625">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+      </Params>
+      <FFGLPlugin name="FFGLPlugin" uniqueId="MR01"/>
+    </RenderPass>
+  </VideoSource>
+</Preset>

@@ -52,6 +52,43 @@ struct TestRig
 	int kMax     = shaders::kMaxWindow;
 };
 
+/**
+    The governor: when the gather is too slow for the frame (a small GPU, a
+    software renderer, 4K at the widest window), it runs on a buffer `factor`
+    times coarser each way, read back bilinearly. In the Over the buffer holds
+    the irradiance alone and the clip, the exposure and the composite stay at
+    the frame's raster; the source has no clip, so its whole picture is drawn
+    coarse (on Apple's software renderer even the full-raster exposure pass
+    cost 3.7 times a pass-through at 4K). The factor follows the gather's own GPU time, read back
+    from timer queries a frame or more later and never waited for, so no frame
+    can block on one; only timings taken at the current factor count. A finer
+    factor is predicted from the cost a pixel measured at the coarser one,
+    which is never cheaper (a coarse pixel's window is wider): the prediction
+    errs coarse, and that is the hysteresis -- a factor it moves to never asks
+    to move back. On a renderer that names itself software the first frame
+    starts at the coarsest factor: there, one 720p frame at full size took 7 s.
+*/
+namespace governor
+{
+/// The gather's GPU time a frame it aims under, ms.
+constexpr double kBudgetMs = 10.0;
+constexpr int kMaxFactor = 32;
+/// Never coarser than this many rows (4K at 32): below it a spot is a blur,
+/// and the pass's fixed cost is all a timing measures.
+constexpr int kMinCoarseRows = 67;
+/// The coarsest factor at this raster.
+int MaxFactor( int height );
+
+/// The factor the gather's measured cost asks for at this raster, from the
+/// current one (pure: the harness checks it offline).
+int Factor( int current, double msPerPixel, int width, int height );
+/// The first frame's factor before anything is measured: on a software
+/// renderer the coarsest, the GPU's 1.
+int StartFactor( bool software, int width, int height );
+/// Whether GL_RENDERER names a software rasteriser.
+bool IsSoftwareRenderer( const char* renderer );
+} // namespace governor
+
 /// Plugin-level negative controls.
 enum PluginHook : int
 {
@@ -117,6 +154,25 @@ public:
 	{
 		testRig = rig;
 	}
+	/// 0: the governor runs; N > 0: the factor is pinned at N (the harness
+	/// pins 1, so every picture check sees the full-size gather).
+	void SetGovernorForTest( int pin )
+	{
+		governorPin = pin;
+	}
+	/// Pretend GL_RENDERER named a software rasteriser (the start factor).
+	void SetSoftwareForTest( bool software )
+	{
+		softwareRenderer = software;
+	}
+	int GovernorFactor() const
+	{
+		return factor;
+	}
+	double GovernorCost() const
+	{
+		return costPerPixel;
+	}
 	const FrameData& LastFrame() const
 	{
 		return frame;
@@ -134,7 +190,10 @@ private:
 	void UpdateClock();
 	void drawGobo( const FFGLTextureStruct* input, int kind );
 	void uploadRings();
-	void drawFinal( const FFGLTextureStruct* input, const GLint* hostViewport, GLuint hostFBO, int width, int height );
+	void drawFinal( const FFGLTextureStruct* input, const GLint* hostViewport, GLuint hostFBO, int width, int height, int passStage, bool intoCoarse );
+	void readTimings();
+	bool beginTiming( size_t pixels );
+	void endTiming();
 
 	GLint where( const ffglex::FFGLShader& shader, const char* name );
 	void uniform( const ffglex::FFGLShader& shader, const char* name, int v );
@@ -152,6 +211,7 @@ private:
 	ffglex::FFGLScreenQuad quad;
 	PassBuffer gobo;     ///< RGBA16F, mipmapped
 	PassBuffer ringTable;///< RGBA32F kMaxRings x 1: sin phi, cos phi, N, offset
+	PassBuffer coarse;   ///< RGBA16F, the irradiance at 1 / factor (the governor's)
 	int goboBuilt = -1;
 	double ringsDiameter = -1.0, ringsFacet = -1.0;
 
@@ -178,6 +238,25 @@ private:
 
 	int hooks       = 0;
 	int pluginHooks = 0;
+
+	//The governor.
+	static constexpr int kQueries = 4;
+	int factor            = 1;
+	int governorPin       = 0;
+	bool softwareRenderer = false;
+	bool timerQueries     = false;
+	bool factorChosen     = false;
+	double costPerPixel   = -1.0;///< ms a pixel of the gather, smoothed
+	GLuint queries[ kQueries ] {};
+	size_t queryPixels[ kQueries ] {};
+	int queryFactor[ kQueries ] {};
+	bool queryBusy[ kQueries ] {};
+	int queryNext    = 0;
+	int queryRunning = -1;
+
+	//The fleet's repeat guard: Resolume draws each instant more than once.
+	double lastGuardTime = -1.0;
+	int repeatRun        = 0;
 };
 
 } // namespace mirrorball

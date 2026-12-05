@@ -1,0 +1,235 @@
+{
+  "SW Mirrorball": {
+    "kind": "source",
+    "uid": "MR01",
+    "keep": [],
+    "presets": [
+      {
+        "name": "Ballroom Waltz",
+        "params": {
+          "Diameter": 0.5,
+          "Facet Size": 0.5,
+          "Missing": 0.0,
+          "Seed": 1.0,
+          "Motor": "Free",
+          "Speed": 0.55,
+          "Step On": "Beat",
+          "Step Angle": 0.6018,
+          "Glide": 0.5,
+          "Beam": 0.2222,
+          "Throw": 0.7686,
+          "Elevation": 0.5556,
+          "Bearing": 0.7083,
+          "Gobo": "Open",
+          "Colour": "White",
+          "Room": 0.5,
+          "View": "Room",
+          "Room Light": 0.02,
+          "Exposure": 0.5625
+        }
+      },
+      {
+        "name": "Amber Lounge",
+        "params": {
+          "Diameter": 0.25,
+          "Facet Size": 0.2427,
+          "Missing": 0.0,
+          "Seed": 1.0,
+          "Motor": "Free",
+          "Speed": 0.65,
+          "Step On": "Beat",
+          "Step Angle": 0.6018,
+          "Glide": 0.5,
+          "Beam": 0.5556,
+          "Throw": 0.5981,
+          "Elevation": 0.6111,
+          "Bearing": 0.6667,
+          "Gobo": "Open",
+          "Colour": "Amber",
+          "Room": 0.1667,
+          "View": "Wall",
+          "Room Light": 0.05,
+          "Exposure": 0.5625
+        }
+      },
+      {
+        "name": "Star Gobo Close-up",
+        "params": {
+          "Diameter": 0.375,
+          "Facet Size": 0.7427,
+          "Missing": 0.0,
+          "Seed": 1.0,
+          "Motor": "Free",
+          "Speed": 0.6,
+          "Step On": "Beat",
+          "Step Angle": 0.6018,
+          "Glide": 0.5,
+          "Beam": 0.2222,
+          "Throw": 0.2314,
+          "Elevation": 0.5556,
+          "Bearing": 0.9583,
+          "Gobo": "Star",
+          "Colour": "Cyan",
+          "Room": 0.25,
+          "View": "Wall",
+          "Room Light": 0.02,
+          "Exposure": 0.625
+        }
+      },
+      {
+        "name": "Beat Steps",
+        "params": {
+          "Diameter": 0.375,
+          "Facet Size": 0.5,
+          "Missing": 0.0,
+          "Seed": 1.0,
+          "Motor": "Sync",
+          "Speed": 0.6,
+          "Step On": "Beat",
+          "Step Angle": 0.6018,
+          "Glide": 0.5,
+          "Beam": 0.2222,
+          "Throw": 0.7686,
+          "Elevation": 0.5556,
+          "Bearing": 0.7083,
+          "Gobo": "Open",
+          "Colour": "Magenta",
+          "Room": 0.25,
+          "View": "Room",
+          "Room Light": 0.03,
+          "Exposure": 0.5625
+        }
+      },
+      {
+        "name": "Worn Club Ball",
+        "params": {
+          "Diameter": 0.125,
+          "Facet Size": 0.5,
+          "Missing": 0.6,
+          "Seed": 7.0,
+          "Motor": "Free",
+          "Speed": 0.3,
+          "Step On": "Beat",
+          "Step Angle": 0.6018,
+          "Glide": 0.5,
+          "Beam": 0.3333,
+          "Throw": 0.6941,
+          "Elevation": 0.3889,
+          "Bearing": 0.5833,
+          "Gobo": "Dots",
+          "Colour": "Green",
+          "Room": 0.0833,
+          "View": "Room",
+          "Room Light": 0.04,
+          "Exposure": 0.625
+        }
+      }
+    ]
+  },
+  "SW Mirror Over": {
+    "kind": "effect",
+    "uid": "MR02",
+    "keep": [
+      "Mix",
+      "Opacity"
+    ],
+    "presets": [
+      {
+        "name": "Slow Spots",
+        "params": {
+          "Diameter": 0.375,
+          "Facet Size": 0.5,
+          "Missing": 0.0,
+          "Seed": 1.0,
+          "Motor": "Free",
+          "Speed": 0.55,
+          "Step On": "Beat",
+          "Step Angle": 0.6018,
+          "Glide": 0.5,
+          "Beam": 0.2222,
+          "Throw": 0.7686,
+          "Elevation": 0.5556,
+          "Bearing": 0.7083,
+          "Gobo": "Open",
+          "Colour": "White",
+          "Room": 0.25,
+          "Room Light": 0.08,
+          "Exposure": 0.6042,
+          "Clip As": "Surface"
+        }
+      },
+      {
+        "name": "Clip as the Gobo",
+        "params": {
+          "Diameter": 0.375,
+          "Facet Size": 0.7427,
+          "Missing": 0.0,
+          "Seed": 1.0,
+          "Motor": "Free",
+          "Speed": 0.6,
+          "Step On": "Beat",
+          "Step Angle": 0.6018,
+          "Glide": 0.5,
+          "Beam": 0.2222,
+          "Throw": 0.2314,
+          "Elevation": 0.5556,
+          "Bearing": 0.9583,
+          "Gobo": "Open",
+          "Colour": "White",
+          "Room": 0.25,
+          "Room Light": 0.0,
+          "Exposure": 0.625,
+          "Clip As": "Gobo"
+        }
+      },
+      {
+        "name": "Amber Sweep",
+        "params": {
+          "Diameter": 0.375,
+          "Facet Size": 0.2427,
+          "Missing": 0.0,
+          "Seed": 1.0,
+          "Motor": "Free",
+          "Speed": 0.7,
+          "Step On": "Beat",
+          "Step Angle": 0.6018,
+          "Glide": 0.5,
+          "Beam": 0.5556,
+          "Throw": 0.7686,
+          "Elevation": 0.5556,
+          "Bearing": 0.7083,
+          "Gobo": "Open",
+          "Colour": "Amber",
+          "Room": 0.25,
+          "Room Light": 0.15,
+          "Exposure": 0.6042,
+          "Clip As": "Surface"
+        }
+      },
+      {
+        "name": "Beat Glints",
+        "params": {
+          "Diameter": 0.375,
+          "Facet Size": 0.5,
+          "Missing": 0.0,
+          "Seed": 1.0,
+          "Motor": "Sync",
+          "Speed": 0.6,
+          "Step On": "Beat",
+          "Step Angle": 0.5117,
+          "Glide": 0.3,
+          "Beam": 0.2222,
+          "Throw": 0.7686,
+          "Elevation": 0.5556,
+          "Bearing": 0.7083,
+          "Gobo": "Open",
+          "Colour": "White",
+          "Room": 0.25,
+          "Room Light": 0.05,
+          "Exposure": 0.625,
+          "Clip As": "Surface"
+        }
+      }
+    ]
+  }
+}

@@ -27,6 +27,14 @@ void MotorState::Reset()
 	hooks          = keep;
 }
 
+void MotorState::Shift( double seconds )
+{
+	if( !std::isfinite( seconds ) )
+		return;
+	for( Move& m : moves )
+		m.start += seconds;
+}
+
 void MotorState::fold( double turns )
 {
 	base += turns;

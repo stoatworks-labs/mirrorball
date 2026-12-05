@@ -48,6 +48,11 @@ public:
 	/// One frame: the host's time is `now` (s), the frame's step `dt`.
 	void Advance( double now, double dt, const MotorInputs& in );
 	void Reset();
+	/// The clock jumped by more than the frame's step (a switch from the wall
+	/// clock to the host's, a host clock that went back or stalled): move the
+	/// glides in flight by the excess, so they progress by the frame's step
+	/// as everything else does instead of snapping or stalling.
+	void Shift( double seconds );
 
 	/// psi in [0, 1).
 	double Phase() const;

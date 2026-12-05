@@ -1,0 +1,400 @@
+{
+  "SW Mirrorball": {
+    "uid": "MR01",
+    "kind": "source",
+    "harvested_from": "Arena 7.29.0",
+    "params": [
+      {
+        "name": "Diameter",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.375
+      },
+      {
+        "name": "Facet Size",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Missing",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Seed",
+        "type": "range",
+        "min": 0.0,
+        "max": 999.0,
+        "default": 1.0
+      },
+      {
+        "name": "Motor",
+        "type": "choice",
+        "options": [
+          "Free",
+          "Sync"
+        ],
+        "default": "Free",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Speed",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6000000238418579
+      },
+      {
+        "name": "Step On",
+        "type": "choice",
+        "options": [
+          "Half Beat",
+          "Beat",
+          "2 Beats",
+          "Bar"
+        ],
+        "default": "Beat",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0
+        ],
+        "default_value": 1.0
+      },
+      {
+        "name": "Step Angle",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6018143892288208
+      },
+      {
+        "name": "Glide",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Beam",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.2222222238779068
+      },
+      {
+        "name": "Throw",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.7686218023300171
+      },
+      {
+        "name": "Elevation",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5555555820465088
+      },
+      {
+        "name": "Bearing",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.7083333134651184
+      },
+      {
+        "name": "Gobo",
+        "type": "choice",
+        "options": [
+          "Open",
+          "Dots",
+          "Ring",
+          "Star",
+          "Bars"
+        ],
+        "default": "Open",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Colour",
+        "type": "choice",
+        "options": [
+          "White",
+          "Red",
+          "Amber",
+          "Green",
+          "Cyan",
+          "Blue",
+          "Magenta"
+        ],
+        "default": "White",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Room",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.25
+      },
+      {
+        "name": "View",
+        "type": "choice",
+        "options": [
+          "Room",
+          "Wall"
+        ],
+        "default": "Room",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Room Light",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.029999999329447746
+      },
+      {
+        "name": "Exposure",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      }
+    ]
+  },
+  "SW Mirror Over": {
+    "uid": "MR02",
+    "kind": "effect",
+    "harvested_from": "Arena 7.29.0",
+    "params": [
+      {
+        "name": "Opacity",
+        "type": "kept"
+      },
+      {
+        "name": "Diameter",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.375
+      },
+      {
+        "name": "Facet Size",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Missing",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Seed",
+        "type": "range",
+        "min": 0.0,
+        "max": 999.0,
+        "default": 1.0
+      },
+      {
+        "name": "Motor",
+        "type": "choice",
+        "options": [
+          "Free",
+          "Sync"
+        ],
+        "default": "Free",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Speed",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6000000238418579
+      },
+      {
+        "name": "Step On",
+        "type": "choice",
+        "options": [
+          "Half Beat",
+          "Beat",
+          "2 Beats",
+          "Bar"
+        ],
+        "default": "Beat",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0
+        ],
+        "default_value": 1.0
+      },
+      {
+        "name": "Step Angle",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6018143892288208
+      },
+      {
+        "name": "Glide",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Beam",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.2222222238779068
+      },
+      {
+        "name": "Throw",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.7686218023300171
+      },
+      {
+        "name": "Elevation",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5555555820465088
+      },
+      {
+        "name": "Bearing",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.7083333134651184
+      },
+      {
+        "name": "Gobo",
+        "type": "choice",
+        "options": [
+          "Open",
+          "Dots",
+          "Ring",
+          "Star",
+          "Bars"
+        ],
+        "default": "Open",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Colour",
+        "type": "choice",
+        "options": [
+          "White",
+          "Red",
+          "Amber",
+          "Green",
+          "Cyan",
+          "Blue",
+          "Magenta"
+        ],
+        "default": "White",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Room",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.25
+      },
+      {
+        "name": "Room Light",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.029999999329447746
+      },
+      {
+        "name": "Exposure",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5833333134651184
+      },
+      {
+        "name": "Clip As",
+        "type": "choice",
+        "options": [
+          "Surface",
+          "Gobo"
+        ],
+        "default": "Surface",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Mix",
+        "type": "kept"
+      }
+    ]
+  }
+}

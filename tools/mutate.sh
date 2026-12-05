@@ -51,10 +51,15 @@ MUTANTS=(
 	"source/Motor.cpp|return 0.5 - 0.5 * std::cos( kPi * x );|return 0.6 - 0.5 * std::cos( kPi * x );|--sync|320x180|C++: the glide's raised cosine starting at 0.1, 5 -> 6"
 	"source/Motor.cpp|moves.push_back( { start, std::max( 0.0, in.glide ) * step * 60.0 / bpm, turns } );|moves.push_back( { start, std::max( 0.0, in.glide ) * step * 50.0 / bpm, turns } );|--sync|320x180|C++: the glide's length from 50 s a minute, 6 -> 5"
 	"source/Motor.cpp|ownBeats += bpm / 60.0 * dt;|ownBeats += bpm / 50.0 * dt;|--sync|320x180|C++: the own clock's beats at 50 s a minute, 6 -> 5"
-	"source/Shaders.cpp|sum += ( wx * wy * clamp( t.a, 0.0, 1.0 ) ) * toLinear( clamp( t.rgb, 0.0, 1.0 ) );|sum += ( wx * wy * clamp( t.a, 1.0, 1.0 ) ) * toLinear( clamp( t.rgb, 0.0, 1.0 ) );|--alpha|320x180|GLSL: the gobo ignores the clip's alpha, 0 -> 1"
+	"source/Shaders.cpp|float ta = clamp( t.a, 0.0, 1.0 );|float ta = clamp( t.a, 1.0, 1.0 );|--alpha|320x180|GLSL: the gobo ignores the clip's alpha, 0 -> 1"
 	"source/Shaders.cpp|float aOut = hooked( kHookAlphaThrough ) ? a : mix( a, 1.0, m );|float aOut = hooked( kHookAlphaThrough ) ? a : mix( a, 0.0, m );|--alpha|320x180|GLSL: the Over's alpha mixed toward clear, 1 -> 0"
-	"source/Shaders.cpp|if( a <= 0.0 && !hooked( kHookAlphaUnmasked ) )|if( a <= 1.0 && !hooked( kHookAlphaUnmasked ) )|--alpha|320x180|GLSL: Surface blanks every pixel, not only the clear ones, 0 -> 1"
+	"source/Shaders.cpp|fragColour = vec4( mix( pre, lit * a, m ), a );|fragColour = vec4( mix( pre, lit / a, m ), a );|--alpha|320x180|GLSL: Surface's lit colour left straight, not premultiplied again, * -> /"
+	"source/Shaders.cpp|: min( clamp( clip.rgb, 0.0, 1.0 ), vec3( a ) );|: min( clamp( clip.rgb, 0.0, 1.0 ), vec3( 1 ) );|--alpha|320x180|GLSL: the Over's colour not held to its alpha (white under alpha 0 shows), a -> 1"
 	"source/Ball.h|constexpr double kPitchFactor = 1.1;|constexpr double kPitchFactor = 1.2;|--layout|320x180|C++: the facets 20% apart, not 10%, 1 -> 2"
+	"source/Motor.cpp|		m.start += seconds;|		m.start -= seconds;|--timejump|320x180|C++: a clock jump moves the glides the wrong way, + -> -"
+	"source/Mirrorball.cpp|				motor.Shift( now - previous );|				motor.Shift( now + previous );|--clockswitch|320x180|C++: the glides moved by the sum of the two clocks at the switch, - -> +"
+	"source/Mirrorball.cpp|static_cast< double >( height ) / kBudgetMs );|static_cast< double >( height ) * kBudgetMs );|--governor|320x180|C++: the governor's factor from cost x budget, / -> *"
+	"source/GLState.h|			if( samplers[ unit ] != 0 )|			if( samplers[ unit ] == 0 )|--state|320x180|C++: the host's sampler object left on the gobo's unit while drawing, ! -> ="
 )
 
 limit() {

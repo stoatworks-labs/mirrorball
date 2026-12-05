@@ -52,6 +52,7 @@
 #include <map>
 #include <sstream>
 #include <string>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
 
@@ -349,6 +350,7 @@ struct Rig
 	int frame  = 0;
 	double fps = 60.0;
 	double bpm = 0.0;///< 0: no beat sent
+	GLint outputFormat = GL_RGBA32F;///< --swcost draws into RGBA8, as a host's frame is
 	std::function< void( int ) > beforeFrame;
 
 	ProcessOpenGLStruct process    = {};
@@ -359,6 +361,9 @@ struct Rig
 		plugin( effect ),
 		over( effect )
 	{
+		//Every picture is the full-size gather: the governor is --governor's
+		//and --swcost's, which let it run.
+		plugin.SetGovernorForTest( 1 );
 	}
 	~Rig()
 	{
@@ -381,7 +386,7 @@ struct Rig
 	{
 		width         = w;
 		height        = h;
-		outputTexture = makeTexture( width, height, nullptr );
+		outputTexture = makeTexture( width, height, nullptr, outputFormat );
 		glGenFramebuffers( 1, &outputFBO );
 		glBindFramebuffer( GL_FRAMEBUFFER, outputFBO );
 		glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, outputTexture, 0 );
@@ -464,6 +469,9 @@ struct Rig
 				std::fprintf( stderr, "ProcessOpenGL failed\n" );
 				return false;
 			}
+			//A host presents every frame, which flushes it: the governor's
+			//timer queries complete only once their commands are submitted.
+			glFlush();
 		}
 		return true;
 	}

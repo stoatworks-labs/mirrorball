@@ -63,10 +63,11 @@ SDK_SOURCES="ffgl/FFGLPluginManager ffgl/FFGLPluginSDK ffgl/FFGLLog ffglex/FFGLS
              ffglex/FFGLScopedBufferBinding ffglex/FFGLScreenQuad ffglex/FFGLUtilities"
 
 # Every source/*.cpp is either compiled here or one of the two registrations. A new file
-# under source/ must be added to PLUGIN_SOURCES (or this line), not left out.
+# under source/ must be added to PLUGIN_SOURCES (or this line), not left out. ArenaPresets
+# writes Resolume's preset folder: nothing for a browser.
 for file in source/*.cpp; do
 	name="$( basename "$file" .cpp )"
-	[[ "$name" == SourcePlugin || "$name" == EffectPlugin || " $PLUGIN_SOURCES " == *" $name "* ]] \
+	[[ "$name" == SourcePlugin || "$name" == EffectPlugin || "$name" == ArenaPresets || " $PLUGIN_SOURCES " == *" $name "* ]] \
 		|| { echo "source/$name.cpp is not in PLUGIN_SOURCES -- add it, or say why it is left out" >&2; exit 1; }
 done
 

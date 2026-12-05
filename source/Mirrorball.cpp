@@ -1,5 +1,7 @@
 #include "Mirrorball.h"
 
+#include "ArenaPresets.h"
+
 #include "Diag.h"
 #include "GLState.h"
 
@@ -8,6 +10,7 @@
 #include <ffglex/FFGLScopedFBOBinding.h>
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <string>
@@ -25,6 +28,12 @@ constexpr int kClockVotes = 4;
 constexpr double kMaxFrameDelta = 0.1;
 /// The lamp stays this far off the ball's surface.
 constexpr double kLampClearance = 0.15;
+/// The fleet's repeat guard: a draw whose host time moved by less than this
+/// (and not backwards) draws the same instant again and advances nothing,
+/// for up to kMaxRepeats in a row; past that the clock has stopped and every
+/// call counts again.
+constexpr double kRepeatSeconds = 0.0005;
+constexpr int kMaxRepeats       = 8;
 
 double wallSeconds()
 {
@@ -53,6 +62,54 @@ void discardTarget()
 static_assert( PT_COUNT - PT_ABOUT_TEXT == stoatworks::about::kParamCount, "the About run no longer matches StoatworksAbout.h" );
 
 //---------------------------------------------------------------------------
+int governor::MaxFactor( int height )
+{
+	return std::clamp( height / kMinCoarseRows, 1, kMaxFactor );
+}
+
+int governor::Factor( int current, double msPerPixel, int width, int height )
+{
+	const int f = std::clamp( current, 1, MaxFactor( height ) );
+	if( !( msPerPixel > 0.0 ) || !std::isfinite( msPerPixel ) || width <= 0 || height <= 0 )
+		return f;
+	//The gather's time at factor f is msPerPixel x W H / f^2: the smallest f
+	//that fits the budget. Measured at the current factor, so a finer one is
+	//predicted no cheaper than it will be (see the namespace's note).
+	const double need = std::sqrt( msPerPixel * static_cast< double >( width ) * static_cast< double >( height ) / kBudgetMs );
+	return std::clamp( static_cast< int >( std::ceil( std::min( need, static_cast< double >( kMaxFactor ) ) ) ), 1, MaxFactor( height ) );
+}
+
+int governor::StartFactor( bool software, int width, int height )
+{
+	return software && width > 0 && height > 0 ? MaxFactor( height ) : 1;
+}
+
+bool governor::IsSoftwareRenderer( const char* renderer )
+{
+	if( renderer == nullptr )
+		return false;
+	std::string r( renderer );
+	for( char& c : r )
+		c = static_cast< char >( std::tolower( static_cast< unsigned char >( c ) ) );
+	for( const char* name : { "software", "llvmpipe", "softpipe", "swiftshader", "basic render", "gdi generic", "warp" } )
+		if( r.find( name ) != std::string::npos )
+			return true;
+	return false;
+}
+
+//---------------------------------------------------------------------------
+namespace
+{
+// The preset installer logs once, from the first constructor in Resolume, which
+// can come before InitGL has opened the log: open it here (idempotent, and
+// mkdir(2) rather than a shell) rather than lose the line.
+[[maybe_unused]] void presetLog( const std::string& message )
+{
+	mirrorball::diag::init();
+	mirrorball::diag::info( message );
+}
+} // namespace
+
 MirrorballPlugin::MirrorballPlugin( bool effect ) :
 	isEffect( effect ),
 	hostOrder( HostOrder( effect ) )
@@ -104,6 +161,12 @@ MirrorballPlugin::MirrorballPlugin( bool effect ) :
 	}
 	for( FFUInt32 i = aboutHost; i < hostOrder.size(); ++i )
 		SetParamGroup( i, "About" );
+
+	// Resolume's own preset menu: write the bundled presets into its preset
+	// folder before Arena reads it. Once per process; nothing outside Resolume.
+#if !defined( __EMSCRIPTEN__ )
+	stoatworks::arena_presets::installBundled( &presetLog );
+#endif
 }
 
 //---------------------------------------------------------------------------
@@ -138,9 +201,16 @@ void MirrorballPlugin::uniform( const FFGLShader& shader, const char* name, cons
 //---------------------------------------------------------------------------
 FFResult MirrorballPlugin::InitGL( const FFGLViewportStruct* vp )
 {
+	//Compiling and building the quad through ffglex leave the vertex array,
+	//the array buffer and the program at 0: the host's, put back.
+	ScopedGLState restore;
 	diag::init();
-	diag::info( std::string( "GL vendor=" ) + glStringOrUnknown( GL_VENDOR ) + " renderer=" + glStringOrUnknown( GL_RENDERER )
+	const std::string renderer = glStringOrUnknown( GL_RENDERER );
+	diag::info( std::string( "GL vendor=" ) + glStringOrUnknown( GL_VENDOR ) + " renderer=" + renderer
 	            + " version=" + glStringOrUnknown( GL_VERSION ) + ( isEffect ? " (Over)" : " (source)" ) );
+	softwareRenderer = softwareRenderer || governor::IsSoftwareRenderer( renderer.c_str() );
+	if( softwareRenderer )
+		diag::info( "a software renderer: the spots start coarse and the governor sizes them to the frame time" );
 
 	const std::string vertex = std::string( shaders::kVersion ) + shaders::kQuadVertex;
 	struct Stage
@@ -172,6 +242,11 @@ FFResult MirrorballPlugin::InitGL( const FFGLViewportStruct* vp )
 		DeInitGL();
 		return FF_FAIL;
 	}
+#if !defined( __EMSCRIPTEN__ )
+	//WebGL2 has no GL_TIME_ELAPSED: the page's governor stays at 1.
+	glGenQueries( kQueries, queries );
+	timerQueries = queries[ 0 ] != 0;
+#endif
 	diag::info( "initialised" );
 	return CFFGLPlugin::InitGL( vp );
 }
@@ -225,17 +300,32 @@ void MirrorballPlugin::uploadRings()
 	glBindTexture( GL_TEXTURE_2D, 0 );
 }
 
-void MirrorballPlugin::drawFinal( const FFGLTextureStruct* input, const GLint* hostViewport, GLuint hostFBO, int width, int height )
+void MirrorballPlugin::drawFinal( const FFGLTextureStruct* input, const GLint* hostViewport, GLuint hostFBO, int width, int height, int passStage,
+                                  bool intoCoarse )
 {
-	glBindFramebuffer( GL_FRAMEBUFFER, hostFBO );
-	glViewport( hostViewport[ 0 ], hostViewport[ 1 ], hostViewport[ 2 ], hostViewport[ 3 ] );
+	const int coarseWidth = static_cast< int >( coarse.GetWidth() ), coarseHeight = static_cast< int >( coarse.GetHeight() );
+	if( intoCoarse )
+	{
+		glBindFramebuffer( GL_FRAMEBUFFER, coarse.GetGLID() );
+		glViewport( 0, 0, coarseWidth, coarseHeight );
+		discardTarget();
+	}
+	else
+	{
+		glBindFramebuffer( GL_FRAMEBUFFER, hostFBO );
+		glViewport( hostViewport[ 0 ], hostViewport[ 1 ], hostViewport[ 2 ], hostViewport[ 3 ] );
+	}
 	glUseProgram( finalShader.GetGLID() );
 	bindUnit( 0, ringTable.TextureID() );
 	bindUnit( 1, gobo.TextureID() );
 	bindUnit( 2, input != nullptr ? input->Handle : ringTable.TextureID() );
+	//Always a real texture on every sampler's unit (Apple's "unloadable" trap).
+	bindUnit( 3, passStage >= 2 ? coarse.TextureID() : ringTable.TextureID() );
 	uniform( finalShader, "RingTable", 0 );
 	uniform( finalShader, "Gobo", 1 );
 	uniform( finalShader, "InputTexture", 2 );
+	uniform( finalShader, "CoarseE", 3 );
+	uniform( finalShader, "Stage", passStage );
 
 	const room::View& v = frame.view;
 	const double aspect = static_cast< double >( width ) / std::max( height, 1 );
@@ -288,12 +378,82 @@ void MirrorballPlugin::drawFinal( const FFGLTextureStruct* input, const GLint* h
 	uniform( finalShader, "IsOver", isEffect ? 1 : 0 );
 	uniform( finalShader, "ClipAs", isEffect ? OptionIndex( params[ PT_CLIP_AS ], static_cast< int >( ClipAs::Count ) ) : 0 );
 	uniform( finalShader, "MixAmount", isEffect ? std::clamp( params[ PT_MIX ], 0.0f, 1.0f ) : 1.0f );
-	glUniform4i( where( finalShader, "Viewport" ), hostViewport[ 0 ], hostViewport[ 1 ], width, height );
-	uniform( finalShader, "Hooks", hooks );
+	if( intoCoarse )
+	{
+		glUniform4i( where( finalShader, "Viewport" ), 0, 0, coarseWidth, coarseHeight );
+		//Stage 1, the irradiance alone, as the raw hook writes it.
+		const int coarseHooks = passStage == 1 ? ( hooks & ~( shaders::kHookCoverage | shaders::kHookCount | shaders::kHookGoboOut ) ) | shaders::kHookRaw : hooks;
+		uniform( finalShader, "Hooks", coarseHooks );
+	}
+	else
+	{
+		glUniform4i( where( finalShader, "Viewport" ), hostViewport[ 0 ], hostViewport[ 1 ], width, height );
+		uniform( finalShader, "Hooks", hooks );
+	}
 	quad.Draw();
-	unbindTextureUnits( 3 );
+	unbindTextureUnits( 4 );
 	glActiveTexture( GL_TEXTURE0 );
 	glUseProgram( 0 );
+}
+
+//---------------------------------------------------------------------------
+// The governor's clock: GL_TIME_ELAPSED around the gather, read back only
+// once the GPU says it is ready, never waited for.
+//---------------------------------------------------------------------------
+bool MirrorballPlugin::beginTiming( size_t pixels )
+{
+#if defined( __EMSCRIPTEN__ )
+	(void)pixels;
+	return false;
+#else
+	if( !timerQueries || governorPin > 0 || pixels == 0 || queryBusy[ queryNext ] )
+		return false;
+	//A host timing its own frame: GL_TIME_ELAPSED queries do not nest.
+	GLint current = 0;
+	glGetQueryiv( GL_TIME_ELAPSED, GL_CURRENT_QUERY, &current );
+	if( current != 0 )
+		return false;
+	glBeginQuery( GL_TIME_ELAPSED, queries[ queryNext ] );
+	queryPixels[ queryNext ] = pixels;
+	queryFactor[ queryNext ] = factor;
+	queryRunning             = queryNext;
+	return true;
+#endif
+}
+
+void MirrorballPlugin::endTiming()
+{
+#if !defined( __EMSCRIPTEN__ )
+	if( queryRunning < 0 )
+		return;
+	glEndQuery( GL_TIME_ELAPSED );
+	queryBusy[ queryRunning ] = true;
+	queryNext                 = ( queryRunning + 1 ) % kQueries;
+	queryRunning              = -1;
+#endif
+}
+
+void MirrorballPlugin::readTimings()
+{
+#if !defined( __EMSCRIPTEN__ )
+	for( int i = 0; i < kQueries; ++i )
+	{
+		const int slot = ( queryNext + i ) % kQueries;//oldest first
+		if( !queryBusy[ slot ] )
+			continue;
+		GLint ready = 0;
+		glGetQueryObjectiv( queries[ slot ], GL_QUERY_RESULT_AVAILABLE, &ready );
+		if( !ready )
+			continue;
+		GLuint64 ns = 0;
+		glGetQueryObjectui64v( queries[ slot ], GL_QUERY_RESULT, &ns );
+		queryBusy[ slot ] = false;
+		if( queryFactor[ slot ] != factor )
+			continue;//timed at another factor: its cost a pixel is another's
+		const double perPixel = static_cast< double >( ns ) * 1e-6 / static_cast< double >( queryPixels[ slot ] );
+		costPerPixel          = costPerPixel > 0.0 ? 0.5 * ( costPerPixel + perPixel ) : perPixel;
+	}
+#endif
 }
 
 //---------------------------------------------------------------------------
@@ -363,16 +523,48 @@ FFResult MirrorballPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 	lastHeight = height;
 
 	//---------------------------------------------------------------------
+	// The repeat guard (the fleet's): the same instant drawn again draws the
+	// same picture and advances nothing.
+	//---------------------------------------------------------------------
+	bool repeat = false;
+	if( hostTime >= 0.0 && lastGuardTime >= 0.0 )
+	{
+		const double moved = ( hostTime - lastGuardTime ) * ( clockScale != 0.0 ? clockScale : 1.0 );
+		if( moved >= 0.0 && moved < kRepeatSeconds && ++repeatRun <= kMaxRepeats )
+			repeat = true;
+		else
+			repeatRun = 0;
+	}
+	if( !repeat )
+		lastGuardTime = hostTime;
+
+	//---------------------------------------------------------------------
 	// Time and the beat; the motor.
 	//---------------------------------------------------------------------
-	UpdateClock();
-	if( settledJump )
+	double dt = 0.0;
+	if( !repeat )
 	{
-		lastNow     = -1.0;
-		settledJump = false;
+		const double previous = lastNow;
+		UpdateClock();
+		if( settledJump )
+		{
+			//The clock moved from the wall's to the host's: no time passes
+			//across the switch, and the glides in flight keep their place.
+			settledJump = false;
+			if( previous >= 0.0 )
+				motor.Shift( now - previous );
+		}
+		else if( previous >= 0.0 )
+		{
+			//A frame advances by at most kMaxFrameDelta, and never backwards;
+			//whatever the clock jumped beyond that moves the glides with it.
+			const double step = now - previous;
+			dt                = std::clamp( step, 0.0, kMaxFrameDelta );
+			if( step != dt )
+				motor.Shift( step - dt );
+		}
+		lastNow = now;
 	}
-	const double dt = lastNow >= 0.0 ? std::clamp( now - lastNow, 0.0, kMaxFrameDelta ) : 0.0;
-	lastNow         = now;
 	if( barPhase != lastBarPhase && lastBarPhase >= 0.0f )
 		hostBeatSeen = true;
 	lastBarPhase = barPhase;
@@ -386,7 +578,8 @@ FFResult MirrorballPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 	in.bpm       = bpm;
 	in.barPhase  = barPhase;
 	in.hostBeat  = hostBeatSeen;
-	motor.Advance( now, dt, in );
+	if( !repeat )
+		motor.Advance( now, dt, in );
 
 	//---------------------------------------------------------------------
 	// The ball, the lamp, the room, the view.
@@ -418,7 +611,32 @@ FFResult MirrorballPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 	frame.kMax         = std::max( 0, testRig.kMax );
 	frame.missingBelow = ball::MissingThreshold( MissingFromParam( params[ PT_MISSING ] ) );
 	frame.seed         = static_cast< int >( std::lround( std::clamp( params[ PT_SEED ], 0.0f, 999.0f ) ) );
-	++frame.frame;
+	if( !repeat )
+		++frame.frame;
+
+	//---------------------------------------------------------------------
+	// The governor: how coarse the gather runs this frame.
+	//---------------------------------------------------------------------
+	if( governorPin > 0 )
+		factor = std::min( governorPin, governor::kMaxFactor );//a test may go past MaxFactor
+	else
+	{
+		if( !repeat )
+			readTimings();
+		const int was = factor;
+		if( !factorChosen )
+		{
+			factor       = governor::StartFactor( softwareRenderer, width, height );
+			factorChosen = true;
+		}
+		else if( !repeat )
+			factor = governor::Factor( factor, costPerPixel, width, height );
+		if( factor != was )
+			costPerPixel = -1.0;//measured afresh at the new factor
+	}
+	//The Over at Mix 0 hands the clip back and gathers nothing.
+	const bool gathers = !( isEffect && params[ PT_MIX ] <= 0.0f && ( hooks & ( shaders::kHookRaw | shaders::kHookGoboOut ) ) == 0 );
+	bool useCoarse     = factor > 1 && gathers;
 
 	//---------------------------------------------------------------------
 	// The buffers, allocated before anything is bound.
@@ -429,6 +647,16 @@ FFResult MirrorballPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 		diag::error( "could not allocate the buffers" );
 		return FF_FAIL;
 	}
+	//The coarse irradiance: reallocated only when the factor or the raster
+	//changes, freed when the governor is back at full size.
+	if( useCoarse
+	    && !coarse.Ensure( ( width + factor - 1 ) / factor, ( height + factor - 1 ) / factor, GL_RGBA16F, PassBuffer::Sampling::Linear ) )
+	{
+		diag::error( "could not allocate the coarse buffer: gathering at full size" );
+		useCoarse = false;
+	}
+	if( factor == 1 && coarse.IsValid() )
+		coarse.Destroy();
 	if( diameter != ringsDiameter || facet != ringsFacet )
 	{
 		uploadRings();
@@ -441,19 +669,50 @@ FFResult MirrorballPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 		kind = static_cast< int >( Gobo::Clip );
 	if( kind == static_cast< int >( Gobo::Clip ) || kind != goboBuilt )
 		drawGobo( kind == static_cast< int >( Gobo::Clip ) ? input : nullptr, kind );
-	drawFinal( input, hostViewport, pgl->HostFBO, width, height );
+	if( useCoarse )
+	{
+		//The Over: the irradiance coarse, the composite full size. The source:
+		//the whole picture coarse, read back.
+		const bool timed = !repeat && beginTiming( static_cast< size_t >( coarse.GetWidth() ) * coarse.GetHeight() );
+		drawFinal( input, hostViewport, pgl->HostFBO, width, height, isEffect ? 1 : 0, true );
+		if( timed )
+			endTiming();
+		drawFinal( input, hostViewport, pgl->HostFBO, width, height, isEffect ? 2 : 3, false );
+	}
+	else
+	{
+		const bool timed = !repeat && gathers && beginTiming( static_cast< size_t >( width ) * static_cast< size_t >( height ) );
+		drawFinal( input, hostViewport, pgl->HostFBO, width, height, 0, false );
+		if( timed )
+			endTiming();
+	}
 	return FF_SUCCESS;
 }
 
 //---------------------------------------------------------------------------
 FFResult MirrorballPlugin::DeInitGL()
 {
+	ScopedGLState restore;
 	uniformCache.clear();
 	goboShader.FreeGLResources();
 	finalShader.FreeGLResources();
 	quad.Release();
 	gobo.Destroy();
 	ringTable.Destroy();
+	coarse.Destroy();
+#if !defined( __EMSCRIPTEN__ )
+	if( queries[ 0 ] != 0 )
+	{
+		if( queryRunning >= 0 )
+			glEndQuery( GL_TIME_ELAPSED );
+		glDeleteQueries( kQueries, queries );
+	}
+#endif
+	std::fill( std::begin( queries ), std::end( queries ), 0u );
+	std::fill( std::begin( queryBusy ), std::end( queryBusy ), false );
+	queryRunning  = -1;
+	queryNext     = 0;
+	timerQueries  = false;
 	goboBuilt     = -1;
 	ringsDiameter = -1.0;
 	ringsFacet    = -1.0;

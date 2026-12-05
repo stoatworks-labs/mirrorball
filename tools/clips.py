@@ -20,11 +20,16 @@ BattleWeapon_Tank_09 and Ethnik2, the two clips with real transparency, at
 Mix 1 and 0.5 in both modes: the alpha against its rule (to half a code, the
 byte's rounding), and white painted under every fully transparent pixel
 changes no output byte (the clips are straight alpha over black, so without
-the paint a plugin that ignored alpha would pass). The negative control
-paints ~200 opaque pixels instead, which must show.
+the paint a plugin that ignored alpha would pass). The clips are
+premultiplied before they go in, as Resolume hands an effect its input; the
+paint goes on after, where no premultiplied picture could carry it. The
+negative control paints ~200 opaque pixels instead, which must show.
 
 **defaults.** In Surface the wall's light multiplies the clip in linear
-light: out = clip x ( Room Light + E x Gain ), clamped at white. A spot's
+light: out = clip x ( Room Light + E x Gain ), clamped at white. The clips go in
+premultiplied, as Resolume hands an effect its input, and are read back
+straight (the output unpremultiplied), readable where the premultiplied byte
+is. A spot's
 gain on a clip pixel is out / clip in linear light, read off the frames in
 the pixel's brightest channel wherever that is bright enough to read (code
 >= 32) and the gain is over twice the room light (a spot is there). The decision: the Over's Exposure is
@@ -94,8 +99,11 @@ def alpha_check(mbtest):
             print(f"  FAIL  {path} is missing: the alpha check needs Resolume Arena's demo clips")
             return 1
         raw, frames = decode(path, width, height, count)
-        clip = np.frombuffer(raw, dtype=np.uint8).reshape(frames, height, width, 4)
-        a = clip[..., 3].astype(np.float64)
+        straight = np.frombuffer(raw, dtype=np.uint8).reshape(frames, height, width, 4)
+        a = straight[..., 3].astype(np.float64)
+        # Premultiplied, as an effect's input is in Resolume.
+        clip = premultiply(straight)
+        raw = clip.tobytes()
         white = clip.copy()
         hidden = white[..., 3] == 0
         white[..., :3][hidden] = 255
@@ -132,14 +140,33 @@ def alpha_check(mbtest):
     return 0 if failures == 0 else 1
 
 
+def premultiply(straight):
+    """A decoded (straight) clip premultiplied, as Resolume hands an effect its input."""
+    a = straight[..., 3:4].astype(np.float64) / 255.0
+    pre = straight.copy()
+    pre[..., :3] = np.round(straight[..., :3].astype(np.float64) * a).astype(np.uint8)
+    return pre
+
+
+def unpremultiply(pre):
+    """The Over's premultiplied output back to straight colour (0 where alpha is 0)."""
+    a = pre[..., 3:4].astype(np.float64)
+    out = pre.copy()
+    out[..., :3] = np.where(a > 0, np.clip(np.round(pre[..., :3].astype(np.float64) * 255.0 / np.maximum(a, 1.0)), 0, 255), 0).astype(np.uint8)
+    return out
+
+
 def spot_stats(clip, out, room_light):
-    """The lit share, the median gain over lit readable pixels, the blown share."""
+    """The lit share, the median gain over lit readable pixels, the blown share.
+    Both straight: the clip as the Over sees it, the output, unpremultiplied.
+    Readable is judged on the premultiplied byte the Over is handed (code >= 32
+    there): a faint glow's straight colour is a few coarse codes blown up."""
     cin = clip[..., :3]
     cout = out[..., :3]
     brightest = cin.argmax(axis=-1)[..., None]
     lin_in = linear(np.take_along_axis(cin, brightest, axis=-1)[..., 0])
     lin_out = linear(np.take_along_axis(cout, brightest, axis=-1)[..., 0])
-    readable = cin.max(axis=-1) >= 32
+    readable = cin.max(axis=-1).astype(np.float64) * clip[..., 3].astype(np.float64) / 255.0 >= 32
     gain = lin_out / np.maximum(lin_in, 1e-6)
     lit = readable & (gain > 2.0 * max(room_light, 1e-3))
     blown = lit & ((cout == 255) & (cin < 250)).any(axis=-1)
@@ -170,13 +197,19 @@ def defaults(mbtest):
     decoded = []
     for path in clips:
         raw, frames = decode(path, width, height, 30)
-        decoded.append((path, raw, np.frombuffer(raw, dtype=np.uint8).reshape(frames, height, width, 4)))
+        straight = np.frombuffer(raw, dtype=np.uint8).reshape(frames, height, width, 4)
+        # In premultiplied, as Resolume hands an effect its input (11 of the
+        # demo clips carry alpha, much of it colour brighter than its alpha,
+        # which premultiplying holds to white); measured against that clip as
+        # the Over sees it, unpremultiplied again.
+        pre = premultiply(straight)
+        decoded.append((path, pre.tobytes(), unpremultiply(pre)))
 
     def blown_median(stops, report=False):
         blown = []
         for path, raw, clip in decoded:
             out = pipe(mbtest, raw, width, height, [f"Exposure={exposure_param(stops):.7f}"])
-            share, gain, b = spot_stats(clip, out, room_light)
+            share, gain, b = spot_stats(clip, unpremultiply(out), room_light)
             blown.append(b)
             if report:
                 print(f"  {path.parent.name + '/' + path.name:38s} lit {share:6.2%} of the frame, median gain {gain:5.2f}, "

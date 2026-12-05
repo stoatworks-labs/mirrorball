@@ -119,7 +119,7 @@ HEADER = """// GENERATED from source/Shaders.cpp by demo/tools/check_shaders.py 
 
 MANIFEST = os.path.join("demo", "wasm", "inputs.sha256")
 OUTPUTS = ("demo/mirrorball-core.js", "demo/mirrorball-core.wasm")
-REGISTRATION = ("SourcePlugin.cpp", "EffectPlugin.cpp")
+REGISTRATION = ("SourcePlugin.cpp", "EffectPlugin.cpp", "ArenaPresets.cpp")
 
 
 class Stale(Exception):

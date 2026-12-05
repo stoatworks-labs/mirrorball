@@ -111,7 +111,7 @@ const ControlInfo& InfoOf( unsigned int id )
 //blow out (drive to white a channel the clip had below 250) no more than 1%
 //of the spot-lit pixels of the median demo clip. tools/clips.py defaults
 //measures it and fails when this is not what the clips give.
-constexpr double kOverExposureStops = 5.0 / 6.0;
+constexpr double kOverExposureStops = 4.0 / 6.0;//+5/6 before the Over read its input as premultiplied
 
 float DefaultOf( unsigned int id, bool effect )
 {

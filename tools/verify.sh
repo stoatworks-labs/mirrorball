@@ -157,7 +157,7 @@ step "Checks (this Mac's GPU, 1280x720 and 320x180)"
 #---------------------------------------------------------------------------
 # Every claim the README makes, in the order the README makes them. Each GL
 # check runs at both rasters itself. names, cues and layout need no GL context.
-CHECKS="reflect area flux circles window missing rate clock sync cap alpha resize state names cues layout"
+CHECKS="reflect area flux circles window missing rate clock sync cap alpha resize state names cues layout repeat timejump clockswitch governor construct"
 for check in $CHECKS; do
 	if out=$( "$MBTEST" --$check 2>&1 ); then
 		printf '   ok   mbtest --%s: %s checks\n' "$check" "$( printf '%s\n' "$out" | command grep -c '^  ok' )"
@@ -176,7 +176,7 @@ step "Software renderer (CI's, at 320x180)"
 # reflection, the gate's area, the photometry, the gobo's handedness, the
 # Over's alpha and the GL state. The rest take a minute or more each there and
 # are raster-free or run on the GPU above.
-SOFTWARE="reflect area window alpha state"
+SOFTWARE="reflect area window alpha state governor"
 for check in $SOFTWARE; do
 	if out=$( MBTEST_RENDERER=software "$MBTEST" --$check --size 320x180 2>&1 ); then
 		printf '   ok   mbtest --%s (software): %s checks\n' "$check" "$( printf '%s\n' "$out" | command grep -c '^  ok' )"
@@ -185,6 +185,19 @@ for check in $SOFTWARE; do
 		fail "mbtest --$check on the software renderer -- run: MBTEST_RENDERER=software $MBTEST --$check --size 320x180"
 	fi
 done
+
+# The governor on the software renderer: one 720p frame at full size took 7 s
+# there (2026-12-05), and Arena on a software renderer stopped answering REST
+# behind siblings that did that. Every frame after the first few must stay
+# within 3x of the Over handing its clip straight back (the least a frame can
+# cost) plus twice the governor's budget; the first frames are the renderer
+# compiling the shaders, and are reported.
+if out=$( MBTEST_RENDERER=software "$MBTEST" --swcost --size 1280x720 2>&1 ); then
+	printf '%s\n' "$out" | command grep -E '^  (ok|--)' | cut -c1-200 | sed 's/^/   /'
+else
+	printf '%s\n' "$out" | command grep -E 'FAIL' | sed 's/^/      /'
+	fail "mbtest --swcost on the software renderer -- run: MBTEST_RENDERER=software $MBTEST --swcost --size 1280x720"
+fi
 
 #---------------------------------------------------------------------------
 step "Offline (what a GPU-less CI could run)"
@@ -274,6 +287,22 @@ step "Dead controls"
 #---------------------------------------------------------------------------
 # The only thing that catches a uniform whose name does not match the C++.
 python3 -I tools/sweep.py --build "$BUILD" || fail "a dead control"
+
+#---------------------------------------------------------------------------
+# Arena presets: the XML compiled into the plugin (presets/arena/**.xml) must be
+# what presets/arena.json says, built by the fleet kit in
+# stoatworks-backend/resolume-presets. The kit lives outside this repo, so a
+# machine without the backend checkout skips the check.
+#---------------------------------------------------------------------------
+step "Arena presets"
+KIT="${ARENA_PRESETS_KIT:-$HOME/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py}"
+if [[ ! -f "$KIT" ]]; then
+	printf '   skipped: no kit at %s -- presets/arena/**.xml is UNCHECKED\n' "$KIT"
+elif python3 "$KIT" build . --check >/dev/null 2>&1; then
+	printf '   ok   presets/arena/**.xml agrees with presets/arena.json\n'
+else
+	fail "presets/arena/**.xml is stale: run $KIT build ."
+fi
 
 #---------------------------------------------------------------------------
 step "Cost"
