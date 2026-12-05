@@ -44,23 +44,30 @@ where each is dim; far spots racing; holes that turn with the ball; the spill's 
   short: the mip levels blur the mask's edge inward, and the final pass's own analytic gate
   ramp then cut the blurred edge again. The texture is now the gobo alone, the gate only
   the final pass's ramp.
-- **The clip enters the gobo premultiplied, filtered by hand (`clipAt`).** Resolume hands
-  over straight alpha. Sampled through the host's bilinear filter, a transparent texel's
-  colour bled into its neighbours' light (found by `--alpha`'s checker card, once mutant 24
-  survived on a flat card). The gobo pass now fetches four texels, linearises and
-  premultiplies each, and filters them itself.
+- **The clip is premultiplied, in and out, and filtered by hand (`clipAt`).** Resolume
+  hands an effect its input PREMULTIPLIED (v0.1.0 assumed straight alpha, and lit a soft
+  edge's colour as if it were opaque: the bright fringes v0.1.1 fixes). Each texel's colour
+  is first held to its alpha (min(rgb, a)), so a transparent texel carries none whatever
+  the host left under it; `clipAt` fetches four texels, takes each one's own colour
+  (rgb/a), linearises it, premultiplies it again in linear light and filters them itself,
+  because the host's bilinear filter would blend a transparent texel's colour into its
+  neighbours (found by `--alpha`'s checker card, once mutant 24 survived on a flat card).
+  `tools/clips.py` premultiplies the demo clips before they go in, as Resolume does, and
+  unpremultiplies the output to measure it.
 - **The cap is K_max = 6: at most 169 candidates a pixel.** Measured with `--cap`: the
   defaults visit at most 49 (1280×720) and 81 (320×180). The worst setting the controls
   reach that I found, the 1 m ball of 5 mm facets with a 6° beam 0.9 m away, would visit
   2,401 uncapped; capped, it loses 0.77% of the light on the room (1.30% at 320×180). The
   bench gives its cost.
-- **The Over's Exposure default is +5/6 stop, set from Resolume's demo clips; the source's
+- **The Over's Exposure default is +2/3 stop, set from Resolume's demo clips; the source's
   stays 0.** The rule: the largest Exposure, in sixth-stop steps, at which the spots blow
   out (drive to 255 a channel the clip had below 250) at most 1% of the spot-lit pixels of
   the median clip. Spot-lit means the light's gain on the pixel's brightest channel, read
   off the frames as out/in in linear light where that channel is at least code 32, is over
-  twice the room light. Over all 33 clips at 640×360, 30 frames each: 0.76% at +5/6, 1.42%
-  at +1. One control table can't hold two defaults, so `DefaultOf( id, effect )` gives the
+  twice the room light, readable judged on the premultiplied byte the Over is handed. Over
+  all 33 clips at 640×360, 30 frames each, premultiplied as Resolume hands them over: 0.81%
+  at +2/3, 1.32% at +5/6 (v0.1.1). v0.1.0 fed the clips in straight and got +5/6 (0.76%, 1.42%
+  at +1); the alpha fix moved it a sixth of a stop. One control table can't hold two defaults, so `DefaultOf( id, effect )` gives the
   Over its own; `tools/clips.py defaults` fails if the binary's default is not what the
   clips give. The source's 0 stays: E_ref = 3 lux was chosen so a default spot on the back
   wall reads at about 0.8 of white.
@@ -72,11 +79,40 @@ where each is dim; far spots racing; holes that turn with the ball; the spill's 
   each clip through the spots; Gobo at the defaults turns every clip into tinted dots,
   each carrying a disc of it 0.27 of the gobo's radius, and the picture is lost. Four clips
   by eye is not a measurement; it's in the open questions.
-- **Output alpha.** Source: 1 everywhere. Surface: the clip's alpha (no wall where it is
-  transparent), RGB straight and zeroed where α = 0, so white painted under a transparent
-  pixel changes nothing. Gobo: mix(α, 1, Mix), the room opaque wherever Mix shows it, the
-  clip mixed in premultiplied. Mix 0: the clip back bit-exactly, whatever it carries under
-  α = 0 (that is the host's own picture, passed through).
+- **Output alpha, premultiplied out.** Source: 1 everywhere. Surface: the clip's alpha (no
+  wall where it is transparent); the clip's own colour is lit, then multiplied by α again,
+  mix(pre, lit·α, Mix), so a soft edge is lit as the opaque pixel beside it and never comes
+  out brighter than its alpha, and white painted under a transparent pixel changes nothing.
+  Gobo: alpha mix(α, 1, Mix), colour pre·(1 − Mix) + room·Mix, the room opaque wherever
+  Mix shows it. Mix 0: the clip back, its colour held to its alpha, so bit-exact for any
+  valid premultiplied clip.
+- **The governor (v0.1.1).** Arena on a software renderer stopped answering REST behind
+  plugins taking seconds a frame; one 720p frame of this one took 7 s there at full size,
+  53 s at the cap's worst case. `governor::` in `Mirrorball.h`: the gather's GPU time from
+  `GL_TIME_ELAPSED` queries (four in a ring, read a frame or more later, never waited on;
+  only timings taken at the current factor count), a 10 ms budget, a factor up to 32 each
+  way but never under 67 rows. A finer factor is predicted from the per-pixel cost measured
+  at the coarser one, which is never cheaper (a coarse pixel's window is wider), so the
+  prediction errs coarse and that is the hysteresis. A renderer whose GL_RENDERER names
+  software starts at the coarsest factor. The source draws its whole picture coarse and
+  reads it back bilinearly (Stage 3: on Apple's software renderer even a full-raster
+  exposure pass cost 3.7× a pass-through at 4K); the Over draws only the irradiance coarse
+  (Stage 1, the ball left out so the wall behind it is lit) and composites at full raster
+  (Stage 2). WebGL2 has no timer query, so the demo stays at 1. `--swcost` at 720p: the
+  cap's worst case 53 s → 0.65 s a frame.
+- **The clock (v0.1.1).** The fleet's repeat guard: an instant drawn again (Resolume's
+  preview, output and thumbnail) advances nothing. When the clock jumps by more than the
+  frame's step (a host clock that went back or stalled, or the switch from the wall clock
+  to the host's after four frames agree), `MotorState::Shift` moves the glides in flight by
+  the excess, so they progress by one frame's step instead of snapping or hanging.
+- **GLState (v0.1.1)** saves and restores the program, VAO, array buffer, textures and
+  samplers on units 0-3, the draw and read framebuffers, the renderbuffer, the pixel store
+  and pixel-buffer bindings, blend, colour mask, viewport, clear colour and
+  depth/cull/scissor; InitGL and DeInitGL are guarded by it too. `--state` hands over a
+  deliberately dirty host state and checks it comes back and changes no pixel.
+- **Diag (v0.1.1)** makes its log folder with mkdir(2), one component at a time, only in
+  InitGL: a shell costs milliseconds, a fork from a host thread can inherit a lock another
+  thread holds, and a quote in $HOME broke the old quoted `mkdir -p`.
 - **The harness writes the spec's constants itself.** `--flux` builds its lamp from
   `kA = 0.114`, `kSpecReflectance = 0.86` and the Chauvet literals (4,120 lux at 2 m,
   6°), and `--rate` sets Speed as the host value 0.6 (1 rpm), so a slipped constant in
@@ -123,6 +159,22 @@ where each is dim; far spots racing; holes that turn with the ball; the spill's 
   114 mm itself and catches it. Mutant 24 (the gobo ignoring the
   clip's alpha) survived a flat alpha card; the checker card that caught it found the
   straight-alpha bleed.
+- **Straight alpha assumed (v0.1.0).** Resolume's effect input is premultiplied; treating
+  it as straight lit soft edges too bright. `clips.py` fed the clips straight too, so it
+  agreed with the bug; it premultiplies them now.
+- **Timer queries in the harness never complete without a `glFlush`.** A headless context
+  with nothing presenting never submits the work, and the governor's query results never
+  arrive; the harness flushes each frame as a host's swap would.
+- **The software renderer's first frames are shader compiling** (3–8 s each at 720p), not
+  the gather, so `--swcost` skips the first 4 and only reports them.
+- **Test host times must stay positive**, or the plugin falls back to the wall clock and a
+  clock check measures the wrong clock.
+- **Never start a thread from a plugin constructor or a static initialiser.** dlclose holds
+  dyld's loader lock, and a thread that needs it deadlocks the host's unload. The preset
+  install runs synchronously in the constructor, once per process; `--construct` holds the
+  first constructor under 1 ms.
+- **Slow one-time work goes in the first InitGL**, not the constructor: hosts construct
+  instances to read their parameters, often, and on their own threads.
 - **From the brief, avoided:** no GLSL reserved word as an identifier (`verify.sh` greps);
   no `||` in a mutant (`mutate.sh` splits on `|`); `std::max` drops NaN, so every "worst"
   in the harness goes through `worse()`, which keeps it; the objects and the binary are
@@ -139,7 +191,10 @@ window and its mirroring, the missing facets against the CPU's hash and the ligh
 take, Free's frame-rate independence, the 499,000,000 ms clock, Sync's steps on the host's
 beat, the cap and its loss, alpha in both modes (on synthetic cards and on Resolume's two
 DXV clips with transparency), resize, GL state, names, cues, the facet counts, `--pipe`'s
-framing and refusals, both bundles through `oxbow`.
+framing and refusals, both bundles through `oxbow`; from v0.1.1 the repeat guard, a
+host clock jumping back and the wall-to-host switch, the governor's rule and its cost on
+the software renderer, a dirty host's GL state, the constructor's cost, and the Arena
+presets' XML against `presets/arena.json`.
 
 **Assumed**, each in the spec with its source or the lack of one:
 
@@ -154,7 +209,10 @@ framing and refusals, both bundles through `oxbow`.
   colours, E_ref = 3 lux;
 - Sync is a show-control feature, not a real motor.
 
-**Not measured at all:** Resolume; Windows; how the picture reads at a show.
+**Not measured at all:** how the picture reads at a show, or anything in Resolume beyond one
+layer over a still (v0.1.0 in Arena on the Mac and on win-lab's software renderer) and v0.1.1's
+REST load on the Mac (every preset listed, recalled exactly and drawn as a still). v0.1.1 on
+Windows: WINDOWS_PENDING.
 
 ## Each claim, its tolerance, and where the tolerance comes from
 
@@ -201,7 +259,15 @@ its bound is the GPU's at 320×180 except `--window`'s (0.14 against 0.10: radiu
 against 0.2713); single numbers differ in their last digits (one `--flux` plane +2.41e-6
 against +2.29e-6). A different rasteriser, the same answers inside the same bounds. Verify reruns the five cheapest that
 between them cover the reflection, the outlines, the gobo's handedness, alpha and the GL
-state (`reflect area window alpha state`); the rest are covered on the GPU at both rasters.
+state (`reflect area window alpha state`), plus `governor` (v0.1.1), and then `--swcost` at
+1280×720; the rest are covered on the GPU at both rasters.
+
+**`--swcost` (v0.1.1, 2026-12-05)**, Apple's software renderer at 1280×720 with the governor
+running, every frame after the first 4 against 3× the Over at Mix 0 (0.58 s a frame: the
+clip handed back, the least a frame costs there) plus twice the budget: source defaults
+worst 0.38 s, the cap's worst case 0.67 s, Over Gobo 0.52 s, Over defaults 1.40 s (bound
+1.755 s). Before the governor the same cases took 11.8, 53.3, 7.4 and 7.1 s and failed. The
+first frames, 3–8 s, are shader compiling.
 
 ## The negative controls and mutants
 
@@ -229,9 +295,9 @@ asserts the thing measured happened: the spot in frame and off the edges, facets
 | resize | the motor reset when the frame changes size | 2 of 2 |
 | cues | every control ramped between keys | 1 of 1 |
 
-`tools/mutate.sh`: 27 one-character mutants of the shipped GLSL and C++, each built
+`tools/mutate.sh`: 32 one-character mutants of the shipped GLSL and C++, each built
 arm64-only from deleted objects, proved to be in the binary, and run at 320×180 under a
-600 s alarm (a timeout counts as caught). All 27 caught:
+600 s alarm (a timeout counts as caught). All 32 caught (verify, 2026-12-05):
 
 | # | the mutant | caught by |
 | --- | --- | --- |
@@ -260,8 +326,13 @@ arm64-only from deleted objects, proved to be in the binary, and run at 320×180
 | 23 | C++: the own clock's beats at 50 s a minute, 6 -> 5 | `--sync` |
 | 24 | GLSL: the gobo ignores the clip's alpha, 0 -> 1 | `--alpha` |
 | 25 | GLSL: the Over's alpha mixed toward clear, 1 -> 0 | `--alpha` |
-| 26 | GLSL: Surface blanks every pixel, not only the clear ones, 0 -> 1 | `--alpha` |
-| 27 | C++: the facets 20% apart, not 10%, 1 -> 2 | `--layout` |
+| 26 | GLSL: Surface's lit colour left straight, not premultiplied again, * -> / | `--alpha` |
+| 27 | GLSL: the Over's colour not held to its alpha (white under alpha 0 shows), a -> 1 | `--alpha` |
+| 28 | C++: the facets 20% apart, not 10%, 1 -> 2 | `--layout` |
+| 29 | C++: a clock jump moves the glides the wrong way, + -> - | `--timejump` |
+| 30 | C++: the glides moved by the sum of the two clocks at the switch, - -> + | `--clockswitch` |
+| 31 | C++: the governor's factor from cost x budget, / -> * | `--governor` |
+| 32 | C++: the host's sampler object left on the gobo's unit while drawing, ! -> = | `--state` |
 
 ## The sweep's honest list
 
@@ -276,20 +347,20 @@ contexts and finds the same four dead in both plugins, for the reason each conte
 ## Render cost
 
 `mbtest --bench`, GPU time by GL_TIME_ELAPSED around the whole frame, median (and worst)
-of 120 after 240 of warm-up, from verify's final run on 2026-11-16 with other builds on the
-machine (load 6 to 11). No 4K: the machine is shared.
+of 120 after 240 of warm-up, from verify's run on 2026-12-05 (v0.1.1) with other builds on
+the machine. No 4K: the machine is shared. The governor stays at 1 on this GPU throughout.
 
 | | 720p | 1080p |
 | --- | --- | --- |
-| source, defaults (Room view) | 0.57 ms (worst 0.72) | 1.25 ms (1.40) |
-| source, Wall view | 0.53 (0.65) | 1.19 (1.38) |
-| source, 1 m ball of 5 mm facets (103,702), 6° beam at 0.9 m: the cap's worst case | 3.36 (3.62) | 7.12 (7.65) |
-| Over, defaults (Surface) | 0.53 (0.61) | 1.27 (1.43) |
-| Over, Gobo | 0.61 (0.67) | 1.38 (1.46) |
-| Over, the cap's worst case | 3.50 (3.74) | 7.56 (7.98) |
+| source, defaults (Room view) | 0.61 ms (worst 0.72) | 1.28 ms (1.52) |
+| source, Wall view | 0.58 (0.70) | 1.25 (1.42) |
+| source, 1 m ball of 5 mm facets (103,702), 6° beam at 0.9 m: the cap's worst case | 3.32 (4.01) | 7.20 (8.07) |
+| Over, defaults (Surface) | 0.60 (0.72) | 1.28 (1.59) |
+| Over, Gobo | 0.67 (0.82) | 1.43 (1.75) |
+| Over, the cap's worst case | 3.50 (4.35) | 7.74 (8.73) |
 
-At the defaults 1080p is about 7.5% of a 60 fps frame. The cap's worst case, every pixel
-visiting 169 facets, is 43–45% at 1080p: the cap is what keeps it there (uncapped it would
+At the defaults 1080p is about 7.7% of a 60 fps frame. The cap's worst case, every pixel
+visiting 169 facets, is 43–47% at 1080p: the cap is what keeps it there (uncapped it would
 visit 2,401). An earlier verify run the same hour gave the source's defaults 0.69 ms at
 720p (worst 2.79, one frame) and the cap's worst case up to 6% less: the machine is shared.
 One GPU only; a small GPU or the software renderer is another matter.
@@ -307,7 +378,9 @@ constructor, `?plugin=over` opens the effect.
   SDK's plugin classes, FFGLShader, FFGLFBO and the screen quad, compiled unmodified by
   emscripten (`demo/tools/build-wasm.sh`, pinhole's pattern). The motor, the ring layout, the
   room and the lamp's place are that C++ in double; a port would have had only a reader to
-  check it. Left out: the two registration files (`SourcePlugin.cpp`, `EffectPlugin.cpp`).
+  check it. Left out: the two registration files (`SourcePlugin.cpp`, `EffectPlugin.cpp`) and, from
+  v0.1.1, `ArenaPresets.cpp` (`check_shaders.py` skips it too; the install call in
+  `Mirrorball.cpp` is under `#if !defined( __EMSCRIPTEN__ )`, as are the timer queries).
   The script fails if a `source/*.cpp` it doesn't list appears.
 - **What is the page's**: `demo/wasm/glue.cpp` plays the host (constructs either plugin,
   reads its declarations back through the SDK so the panel is built from them, forwards
@@ -343,10 +416,10 @@ constructor, `?plugin=over` opens the effect.
 - **Checked by `tools/verify.sh`** (`demo/tools/check_shaders.py`): every GLSL piece
   character for character, the order AssembleVertex()/Assemble() join them and InitGL's
   stage table; every uniform each pass declares set by the setter its GLSL type takes and
-  nothing undeclared set (gobo 5, final 46: WebGL2 drops a wrong setter without an error),
+  nothing undeclared set (gobo 5, final 48 as of v0.1.1: WebGL2 drops a wrong setter without an error),
   types read from the plugin's `uniform()` overloads and the declarations of what it passes;
-  and the hashes of every input the .wasm was built from (`demo/wasm/inputs.sha256`, 37
-  files). A float made int, an int made float, a missing sampler, a glUniform1ui made 1i and a
+  and the hashes of every input the .wasm was built from (`demo/wasm/inputs.sha256`, 38
+  files as of v0.1.1). A float made int, an int made float, a missing sampler, a glUniform1ui made 1i and a
   double passed each failed it. Any change under `source/` needs `demo/tools/build-wasm.sh`
   rerun and its outputs committed.
 - **Compared with mbtest, once (2026-11-18), by `demo/tools/crosscheck.py`** (in the repo;
@@ -406,6 +479,36 @@ constructor, `?plugin=over` opens the effect.
   `-D__linux__=1` (its FFGLPlatform.h stops on a platform it doesn't know; told Linux, it
   includes `<GL/glew.h>`, which emscripten provides).
 
+## Arena presets (v0.1.1)
+
+Nine presets in Resolume's own menu, Arena-native: neither plugin has a Preset control.
+SW Mirrorball (`Sources/SW Mirrorball/`): Ballroom Waltz, Amber Lounge, Star Gobo Close-up,
+Beat Steps, Worn Club Ball; they set every control (`keep` is empty). SW Mirror Over
+(`Video Effects/SW Mirror Over/`): Slow Spots, Clip as the Gobo, Amber Sweep, Beat Glints;
+they keep `Mix` and `Opacity` (Arena's own, which it drives by name from the layer's fader).
+Every preset writes Step On, Step Angle and Glide, which act only in Sync, and Seed, which
+acts only with Missing above 0.
+
+- **Workflow.** Edit `presets/arena.json` (host values 0..1, options by name, Seed as its
+  integer). Then, from `~/Projects/infrastructure/stoatworks-backend/resolume-presets`,
+  `python3 arena_presets.py build <repo>` writes `presets/arena/**.xml`.
+  `cmake/ArenaPresets.cmake` compiles them in; verify.sh's "Arena presets" step runs
+  `build . --check` and fails if they're stale. `arena_presets.py harvest` re-reads the
+  control list from a running Arena into `presets/arena-schema.json` (harvested from Arena
+  7.29.0).
+- **Install.** `source/ArenaPresets.cpp`, called from each plugin's constructor, writes them
+  once per process into `Documents/Resolume Arena/Presets/...` (Avenue's own folders in
+  Avenue) before Resolume reads the folder, and does nothing outside Arena and Avenue. A
+  ledger keyed by the plugin id means it only replaces a file it wrote and nobody edited;
+  a deleted one stays deleted. `STOATWORKS_ARENA_PRESETS=off` stops it.
+- **Checked:** Arena 7.29 on the Mac, by REST (2026-12-05): both plugins load, every preset
+  listed and recalled exactly, each drawn as a still on a test picture (a contact sheet);
+  never watched moving. Flashing, by the guide's measure on `mbtest --film` output: every
+  preset 0.0 flashes/s in the worst third-of-the-picture patch and over the whole picture
+  (the Beat presets at 120 and 180 BPM); the guide's flashing corner (20 cm ball, 12° beam,
+  lamp 1.1 m, a dark 6 m room, 5 rpm, +4 stops) 5.0 flashes/s per patch, over the line, as
+  the guide says. v0.1.1 on Windows: WINDOWS_PENDING.
+
 ## Open questions
 
 - **Clip As: Surface or Gobo?** Gobo is the idea in the brief ("the clip as the spot's
@@ -415,13 +518,17 @@ constructor, `?plugin=over` opens the effect.
   the Over's default Throw be near field, with Gobo the default?
 - **Room Light 0.03 in the Over** leaves the clip nearly black between the spots. A VJ may
   want the clip more present (Room Light 0.1–0.2) and the spots as highlights.
-- **Two Exposure defaults.** The source's is 0 (E_ref chosen), the Over's +5/6 (measured
+- **Two Exposure defaults.** The source's is 0 (E_ref chosen), the Over's +2/3 (measured
   on the clips). Is a per-plugin default acceptable, or should one E_ref serve both?
 - **The photometry is two fixtures.** Chauvet's LED flux, a PAR36's lens. A tungsten
   PAR36 pin spot's real figures would move the default exposure, not the look.
 - **The 10% grout** sets the light lost between facets (17%); the sheets say "gapless".
 - **The cap** drops 0.77% of the light at the worst setting found; a costlier K_max would
   remove it.
-- **Never in Resolume.** Nothing is known about Arena's beat or clock reaching it, or how
-  it reads at a show.
-- **Never built on Windows.**
+- **Barely in Resolume.** One layer over a still (v0.1.0, Mac and win-lab) and v0.1.1's REST
+  load on the Mac. Nothing is known about Arena's beat reaching it, or how it reads at a
+  show. The governor has never run inside Resolume on a slow machine.
+- **Windows**: v0.1.0 built in CI and ran in Arena on win-lab's software renderer; v0.1.1 on
+  Windows: WINDOWS_PENDING.
+- **Two of the Over's presets (Slow Spots, Amber Sweep) set Exposure +5/6**, v0.1.0's
+  default, a sixth of a stop over v0.1.1's measured one. A look, not a measurement.

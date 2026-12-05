@@ -3,7 +3,8 @@
 > **AI-assisted project.** This codebase was created with [Claude](https://claude.com/claude-code)
 > (Anthropic), directed and reviewed by a human author. It has run in Resolume only on one
 > layer over a still, in Arena 7.29.0 on a Mac and Arena 7.27.1 on Windows (software
-> rendering), and **never in a show**. Everything else below is
+> rendering, v0.1.0), and **never in a show**; v0.1.1 has only been loaded in Arena on the
+> Mac through its REST API, which listed and recalled its presets. Everything else below is
 > measured by an offline harness, `mbtest`, that drives the real plugin classes in a
 > headless GL context on a synthetic clock, on this Mac's GPU at two rasters and partly on
 > Apple's software renderer, and reads linear lux straight off the plugin's own float
@@ -14,7 +15,7 @@
 > its area. Spots on a ceiling run round circles at the ball's own rate to **1e-4**. Which
 > facets are missing is the CPU's hash, spot for spot (**0** disagreements in 191). Sync
 > steps start on the host's beat to **3.4e-8 s**. **18** deliberately wrong models and
-> **27** one-character mutants of the shipped GLSL and C++ are all caught. The facets'
+> **32** one-character mutants of the shipped GLSL and C++ are all caught. The facets'
 > layout, the pin spot's optics and its brightness are **assumptions**: see
 > [Status](#status).
 
@@ -155,24 +156,83 @@ So the plugins are the ball, the lamp and the motor:
 **The defaults** are a 50 cm ball of 10 mm glass turning at 1 rpm (the Eurolite MD-2010's
 one speed), lit by a 5° pin spot 5 m away, 10° up and 75° round to the right, that just
 fills it, in a 12 m hall at 3% room light, seen from the front of the room. The Over's are
-the same seen on the back wall, with the clip as the wall, and Exposure +5/6 stop, set from
-Resolume's demo clips (below).
+the same seen on the back wall, with the clip as the wall, and Exposure +2/3 stop, set from
+Resolume's demo clips (below). It was +5/6 in v0.1.0; v0.1.1 re-measured it after the
+transparency fix (below) and it came out a sixth of a stop lower.
 
 **Clip As**, in the Over:
 
 - **Surface** (the default): the clip is printed on the back wall and lit by the room and
   the spots. "The spots land on the clip." Where the clip is transparent there is no wall:
-  its alpha comes through, and nothing under a transparent pixel shows.
+  its alpha comes through, and nothing under a transparent pixel shows. A soft edge is lit
+  as the opaque pixel beside it is, and never comes out brighter than its alpha allows.
 - **Gobo**: the clip, cropped square, is the pin spot's gobo, so every spot carries a piece
   of it, or all of it with the lamp in close. Transparent is no light. The room is opaque
   wherever Mix shows it.
 
 Mix 0 hands the clip straight back.
 
+## Presets in Resolume's preset menu
+
+From v0.1.1 **Resolume's own preset menu** (the dropdown at the top of the panel) has nine.
+Neither plugin has a Preset control of its own, so these are the only presets. **SW
+Mirrorball** has five:
+
+- **Ballroom Waltz**: a 60 cm ball turning slowly (0.5 rpm), white, the lamp 5 m off, in an
+  18 m hall, half a stop up.
+- **Amber Lounge**: a 40 cm ball of 7 mm glass at 1.5 rpm, an amber 8° beam 3 m away, a
+  10 m room seen on the back wall (View Wall), Room Light 5%.
+- **Star Gobo Close-up**: the lamp in at 1 m behind the ball with the Star gobo, Cyan,
+  14 mm facets, on the Wall view: every spot a whole, mirrored star.
+- **Beat Steps**: Sync, 15° on every beat with half a beat's glide, Magenta.
+- **Worn Club Ball**: a 30 cm ball with 30% of its facets gone (Seed 7), turning backwards
+  at 2 rpm, the Dots gobo in Green, the lamp 4 m off and 20° below, an 8 m room.
+
+**SW Mirror Over** has four, all with the clip as the wall except one:
+
+- **Slow Spots**: white spots at 0.5 rpm, Room Light 8% so the clip reads between them.
+- **Clip as the Gobo**: Clip As Gobo, the lamp in at 1 m behind the ball, so every spot
+  carries the whole clip; no room light.
+- **Amber Sweep**: an amber 8° beam on 7 mm facets at 2 rpm, Room Light 15%.
+- **Beat Glints**: Sync, 10° on every beat with a short glide (0.3), white.
+
+The source's presets set every control. The Over's leave **Mix** and Arena's own Opacity
+alone. Every preset sets Step On, Step Angle and Glide, but they only act with Motor on Sync,
+and Seed only acts with Missing above 0. Each was measured for flashing the way
+[Flashing](#flashing) describes, the Beat presets at 120 and 180 BPM: **0** in every patch and
+over the whole picture.
+
+There's nothing to install. The first time Arena or Avenue loads a plugin, it writes them
+into `Documents/Resolume Arena/Presets/Sources/SW Mirrorball/` and
+`Documents/Resolume Arena/Presets/Video Effects/SW Mirror Over/` (Avenue's own folders in
+Avenue) before Resolume reads that folder. It only replaces a preset it wrote and you haven't
+changed: edit one and yours stays, delete one and it stays gone. Delete the folder to get them
+all back, or set `STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
+
 ## Status
 
-**v0.1.0, and early days.** It has run in Resolume only on one layer over a still, in Arena
-on this Mac and on Windows (below), never in a show. `oxbow probe` reads the bundles as a
+**v0.1.1, and early days.** It has run in Resolume only on one layer over a still, in Arena
+on this Mac and on Windows (below), never in a show. v0.1.1 changes:
+
+- **No more stalls on a software renderer.** A governor times the light pass on the GPU and,
+  when a frame would run over its budget, draws the light on a coarser grid and scales it
+  up; when there's time again it returns to full resolution. On Apple's software renderer
+  at 720p the cap's worst case went from 53 s a frame to 0.65 s. The first few frames there
+  still take 3–8 s: that's the renderer compiling the shaders. On this Mac's GPU it never
+  leaves full resolution.
+- **No bright fringes on the Over's transparent clips.** Resolume hands an effect its clip
+  premultiplied; the Over now treats it that way, so a soft edge is lit like its neighbours
+  and never brighter than its alpha. That moved the Over's Exposure default to +2/3 stop
+  (from +5/6), re-measured by the same rule.
+- **The ball no longer jerks** when the host's clock jumps (a clip retriggered) or when the
+  plugin switches from the wall clock to the host's, and a frame Resolume draws twice (the
+  preview, the output, a thumbnail) no longer advances anything.
+- **Resolume's GL state is put back in full** after every frame, and the log folder is made
+  without starting a shell.
+- **Presets in Resolume's own menu** (above).
+
+Outside Resolume the plugins write nothing but their log; inside it, they install their
+bundled presets as above. `oxbow probe` reads the bundles as a
 host does (`SW Mirrorball` / `MR01` / source, `SW Mirror Over` / `MR02` / effect) and
 `oxbow selftest` renders through each. On Windows both DLLs build under MSVC in CI and load
 as a host loads them (`tools/wincheck.ps1`: name, id, type, 24 and 25 parameters). The
@@ -182,7 +242,7 @@ as a host loads them (`tools/wincheck.ps1`: name, id, type, 24 and 25 parameters
 
 ### In Resolume
 
-**On macOS**, in Arena 7.29.0 on an Apple Silicon Mac (macOS 26), with the release
+**v0.1.0 on macOS**, in Arena 7.29.0 on an Apple Silicon Mac (macOS 26), with the release
 workflow's universal bundles signed ad hoc, mounted over Arena's REST API on one layer above
 the composition, over a still: both register (`SW Mirrorball`, MR01, a source; `SW Mirror
 Over`, MR02, an effect), with all 24 and 26 parameters shown (the Over's after Arena's own
@@ -197,7 +257,13 @@ entirely and the Over shows only the dark room. The light comes back toward the 
 the smaller the lit patch of ball, the tighter it gathers there; Bearing 150–180° brings it
 onto the wall.
 
-**On Windows**, in Arena 7.27.1 on win-lab (software rendering, Mesa llvmpipe, no GPU),
+**v0.1.1 on macOS**: Arena 7.29 loaded both plugins over its REST API, listed every preset in
+its menu, recalled each one exactly, and drew each as a still on a test picture. Nobody has
+watched them moving in Arena.
+
+**v0.1.1 on Windows**: WINDOWS_PENDING.
+
+**v0.1.0 on Windows**, in Arena 7.27.1 on win-lab (software rendering, Mesa llvmpipe, no GPU),
 with the x64 DLLs the release workflow built from this source, the fleet's Arena gate passed
 15 of 15: both load and register, list as a source and an effect with all 24 and 26
 parameters as declared (name, order, type, range and default), and render. With the ball
@@ -208,9 +274,9 @@ ball under them setting the noise floor. Arena's log is clean and it stayed up t
 ### Measured offline, on macOS
 
 `tools/verify.sh` passes on this machine (Apple Silicon, macOS 26) against a fresh universal
-Release build (16 November 2026, six minutes with the mutants). It runs every picture check at **two rasters**, 1280×720
-and 320×180, and five of them again on **Apple's software renderer** at 320×180; every GL
-check passed there once (AGENTS.md). Each tolerance below comes from the error it bounds,
+Release build (5 December 2026, v0.1.1). It runs every picture check at **two rasters**, 1280×720
+and 320×180, six of them again on **Apple's software renderer** at 320×180, and `--swcost`
+there at 1280×720; every GL check passed there once (AGENTS.md, v0.1.0). Each tolerance below comes from the error it bounds,
 not from a fit; AGENTS.md says where each comes from. What it establishes:
 
 | check | result |
@@ -225,32 +291,40 @@ not from a fit; AGENTS.md says where each comes from. What it establishes:
 | `--clock` | 20 frames at a 499,000,000 ms host clock: each frame's step off rpm/60·dt by **1e-12 turns** |
 | `--sync` | 128 BPM through a faked SetBeatInfo, at 30 and 240 fps: every step starts on its beat to **3.4e-8 s** (bound 1.1e-7, a float bar phase's resolution); the phase at 2.5 s agrees between the rates to 2.1e-9 turns; with the host's phase standing still, its own clock steps at the last BPM |
 | `--cap` | the 1 m ball of 5 mm facets with a 6° beam 0.9 m away: at most **169** candidates a pixel (the cap) where it would want 2,401, losing **0.77%** of the light (1.30% at 320×180); at the defaults at most 49 |
-| `--alpha` | Mix 0 returns the clip bit-exactly; Surface passes the clip's alpha and ignores what is under alpha 0; Gobo's alpha is mix(a, 1, Mix) exactly; Room Light 1 with no spots returns the clip to 1.2e-7; the source's alpha is 1 |
-| `--resize`, `--state` | a raster change mid-run is **0 bytes** different from an instance at the new size all along; the host's GL state comes back, both plugins |
+| `--alpha` | the clip taken as premultiplied, as Resolume hands it over: Mix 0 returns the clip bit-exactly; Surface passes the clip's alpha and ignores what is under alpha 0; Gobo's alpha is mix(a, 1, Mix) exactly; Room Light 1 with no spots returns the clip to 1.2e-7; the source's alpha is 1 |
+| `--resize`, `--state` | a raster change mid-run is **0 bytes** different from an instance at the new size all along; the host's GL state (program, buffers, textures and samplers, framebuffers, pixel store, blend, viewport and the rest) comes back from InitGL, every frame and DeInitGL, both plugins, and a host's dirty state changes no pixel |
+| `--repeat` | every instant drawn three times (Resolume's preview, output and thumbnail) is the picture drawn once, Free and Sync, both plugins |
+| `--timejump`, `--clockswitch` | the host's clock jumping back 10 s mid-glide holds the ball where it was; the switch from the wall clock to the host's mid-glide carries the glide on without a jump |
+| `--governor` | the coarse factor its rule gives; on this GPU it stays at full resolution and draws the same picture as the governor pinned off; started coarse it comes back; the coarse path keeps the light |
+| `--swcost` | on Apple's software renderer at 1280×720, every frame after the first 4 within 3× of the Over handing its clip straight back, plus twice the governor's budget: the cap's worst case **0.65 s** a frame (53 s in v0.1.0) |
+| `--construct` | the first constructor in the process takes under 1 ms and makes no folder; InitGL makes the log folder, with a quote and a space in its path |
 | `--names`, `--cues`, `--layout` | 24 and 25 parameters within FFGL's 16 characters, the About block last; a cue sheet ramps and steps them; nine balls' facet counts as the spec tabulates, no two facets overlapping |
 | `--pipe` | both plugins: 2.5 frames in, exactly 2 out; a bad cue, a bad option and a non-number refused; a closed stdout (`\| head -c 1`) exits 1, not 141 |
 | demo clips | the Over's alpha on Resolume's two DXV clips with transparency, both modes, Mix 1 and 0.5: alpha to half a code, and white painted under every transparent pixel changes **0** output bytes |
 | `--negative` | **18** deliberately wrong models, **18** caught |
-| mutation | **27** one-character mutants of the shipped GLSL and C++, **27** caught |
+| mutation | **32** one-character mutants of the shipped GLSL and C++, **32** caught |
+| Arena presets | the XML compiled into the plugins agrees with `presets/arena.json` |
 | `tools/sweep.py` | all **19** controls of the source and **20** of the Over that have pixels measurably change the picture |
 | shaders | all 3 compile through `glslc`, not merely through Apple's driver |
 | the bundles | both universal (`x86_64 arm64`), export `plugMain`, ad-hoc sign; `oxbow` reads their name, id and type and renders through both |
 
 Render cost, GPU time by `GL_TIME_ELAPSED`, median of 120 frames after 240 of warm-up,
-from verify.sh's run on 16 November 2026 on an Apple Silicon Mac shared with other builds.
-At the defaults the source takes **0.57 ms** at 720p and **1.25 ms** at 1080p; the Over
-**0.53** and **1.27 ms** (Gobo 0.61 and 1.38). At the cap's worst case, the 1 m ball of
+from verify.sh's run on 5 December 2026 on an Apple Silicon Mac shared with other builds.
+At the defaults the source takes **0.61 ms** at 720p and **1.28 ms** at 1080p; the Over
+**0.60** and **1.28 ms** (Gobo 0.67 and 1.43). At the cap's worst case, the 1 m ball of
 103,702 facets with a 6° beam 0.9 m away (169 facets visited a pixel), the source takes
-3.36 and 7.12 ms and the Over 3.50 and 7.56: 43–45% of a 60 fps frame at 1080p. No 4K on a
-shared machine; an earlier run the same hour differed by up to 21%. macOS figures only, on
-one GPU.
+3.32 and 7.20 ms and the Over 3.50 and 7.74: 43–47% of a 60 fps frame at 1080p. No 4K on a
+shared machine; in v0.1.0 an earlier run the same hour differed by up to 21%. macOS figures
+only, on one GPU, where the governor never left full resolution.
 
 **Resolume's demo clips.** All 33 of the clips this Mac has (`media/AV`'s 18 and
 `media/Shop74`'s 15) went through the Over by `--pipe` at 640×360, 30 frames each. The
 Exposure default is the largest, in sixth-stop steps, at which the spots blow out no more
-than 1% of the median clip's spot-lit pixels: **+5/6 stop**, where the median is 0.76%
-(1.42% a sixth higher). At it a spot shows the median clip at about three quarters of its
-own brightness. Clip As stays Surface, judged by eye on a contact sheet of four clips:
+than 1% of the median clip's spot-lit pixels. Since v0.1.1 the clips go in premultiplied, as
+Resolume hands them to an effect, and that gives **+2/3 stop**, where the median is 0.81%
+(1.32% a sixth higher). v0.1.0, which took them as straight alpha, measured +5/6 (0.76%).
+At +5/6 a spot showed the median clip at about three quarters of its own brightness; +2/3 is
+a sixth of a stop under that. Clip As stays Surface, judged by eye on a contact sheet of four clips:
 under Gobo at the defaults each spot carries a disc of the clip about a quarter of its
 width, so the picture is lost in tinted dots.
 
@@ -270,9 +344,15 @@ so it peaks at the step rate: 90° on the half beat with 20 mm facets and the la
 6 at 180 BPM, **7** at 200, **8** at 240. With any Glide the ball turns between steps, far
 faster than Free can: 90° every half beat at 120 BPM is 60 rpm on average, **16** even at
 0 stops; 15° every half beat at 120 BPM, 6. The Over over the demo clips: 2 of 33 over at 5 rpm
-with the small ball at +4 stops (0 at its own +5/6), 7 of 33 with the 90°, Glide 1, 240 BPM
-setting (up to 18). The user guide's "Flashing, and keeping it safe" has the table and what
-keeps it under the line.
+with the small ball at +4 stops (0 at +5/6, v0.1.0's default; v0.1.1's +2/3 is lower and
+wasn't measured), 7 of 33 with the 90°, Glide 1, 240 BPM
+setting (up to 18). Those figures are v0.1.0's.
+
+In v0.1.1 every preset in Resolume's menu measures **0** in every third-of-the-picture patch
+and over the whole picture (the Beat presets at 120 and 180 BPM), and so do the source's
+defaults; the setting above that measured 10 (a 20 cm ball, 12° beam, lamp 1.1 m off, a dark
+6 m room, 5 rpm, +4 stops) still measures 10, over the line. The user guide's "Flashing, and
+keeping it safe" has the table and what keeps it under the line.
 
 ### Not established
 
@@ -281,7 +361,11 @@ keeps it under the line.
   at 4K, on a GPU under Windows, or through a show. In Arena, Sync was seen to step, not
   checked against the beat; the harness checks the beat against a faked SetBeatInfo. Its
   cost was measured only offline.
-- **Windows.** Run in Arena on software rendering only.
+- **Windows.** v0.1.0 ran in Arena on software rendering only. v0.1.1 on Windows:
+  WINDOWS_PENDING.
+- **The governor in Resolume.** It has only run in the harness, on this Mac's GPU (where it
+  stays at full resolution) and on Apple's software renderer. The 3–8 s of shader compiling
+  on a software renderer's first frames is still there.
 - **The layout is an assumption.** No ball's sheet gives a facet count or arrangement. The
   rings, the hashed ring offsets and the 10% grout are this project's. The grout takes 17% of
   the light, though the sheets describe their balls as gapless.
@@ -303,7 +387,7 @@ Open questions about the defaults, each a choice a user may want the other way:
   carry the whole clip, with Bearing swung round to 150–180° so the spots reach the back wall).
   Under Gobo at the defaults the clip is lost in tinted dots.
 - **Room Light 0.03 leaves the clip nearly black between the spots** in the Over.
-- **The two plugins' Exposure defaults differ**: 0 in the source, +5/6 stop in the Over, set
+- **The two plugins' Exposure defaults differ**: 0 in the source, +2/3 stop in the Over, set
   from the demo clips.
 
 ## Build
@@ -338,9 +422,9 @@ OXBOW=/path/to/oxbow tools/verify.sh
 
 That's the whole lot: shader hygiene and `glslc`, a fresh universal build with no
 warnings, both bundles' architecture, plist and ad-hoc signature, a host's view of them
-through `oxbow` (verify fails without it), every check at two rasters and five on the
-software renderer, the pipe, Resolume's demo clips, the negative controls, the mutants, the
-sweep for dead controls and the render cost. `CLAUDE.md` lists the checks one by one.
+through `oxbow` (verify fails without it), every check at two rasters, six on the software
+renderer plus its frame-time check (`--swcost`), the pipe, Resolume's demo clips, the negative
+controls, the mutants, the sweep for dead controls, the Arena presets and the render cost. `CLAUDE.md` lists the checks one by one.
 
 Render a frame of your own:
 

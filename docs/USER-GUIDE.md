@@ -30,7 +30,7 @@ missing facet is a hole in the pattern that turns with the ball.
 Resolume: a 50 cm ball of 6,452 10 mm facets, the pin spot 5 m off to the right. The ring on the
 left wall is the pin spot's own light passing the ball, with the ball's shadow in it.*
 
-> **Before you rely on this:** it's at **v0.1.0**, the first release, and early days. Everything
+> **Before you rely on this:** it's at **v0.1.1**, and early days. Everything
 > below was compiled, rendered and measured offline on an Apple Silicon Mac (macOS 26), by a
 > harness that drives the plugins' own classes in a headless GL context, at two rasters
 > (1280×720 and 320×180) and partly on Apple's software renderer, reading linear lux straight off
@@ -40,12 +40,14 @@ left wall is the pin spot's own light passing the ball, with the ball's shadow i
 > the lamp each spot is the gate cone's ellipse to 7.3 × 10⁻⁴ of its area; spots on a ceiling run
 > round circles at the ball's own rate to 1 × 10⁻⁴; which facets are missing is the same on the
 > CPU and the GPU, spot for spot; and Sync steps start on the host's beat to 3.4 × 10⁻⁸ s.
-> Eighteen models that are wrong on purpose and twenty-seven one-character changes to the shipped
+> Eighteen models that are wrong on purpose and thirty-two one-character changes to the shipped
 > code are all caught, and every control that has pixels changes the picture.
-> In Resolume it has run only on one layer over a still: in Arena 7.29.0 on a Mac, and in Arena
-> 7.27.1 on Windows on software rendering. There both plugins register, show their controls with
-> the declared defaults and render, and every control the checks could move changes the picture.
-> It has **never been in a show**.
+> In Resolume v0.1.0 has run only on one layer over a still: in Arena 7.29.0 on a Mac, and in
+> Arena 7.27.1 on Windows on software rendering. There both plugins register, show their controls
+> with the declared defaults and render, and every control the checks could move changes the
+> picture. v0.1.1 has been loaded in Arena 7.29 on the Mac through its REST API, which listed and
+> recalled every preset in its menu and drew each as a still; nobody has watched it moving there.
+> v0.1.1 on Windows: WINDOWS_PENDING. It has **never been in a show**.
 > The facets' layout, the pin spot's lens and its brightness are assumptions (see [Known
 > limits](#known-limits)). Try it on a spare layer before you put it in a show.
 >
@@ -96,7 +98,7 @@ it trips SmartScreen once: **More info** → **Run anyway**. Or skip the install
 The defaults: Diameter 0.5 m, Facet Size 10 mm, Missing 0%, Seed 1, Motor Free, Speed 1 rpm, Step
 On Beat, Step Angle 15°, Glide 0.5, Beam 5°, Throw 5 m, Elevation 10°, Bearing 75°, Gobo Open,
 Colour White, Room 12 m, View Room, Room Light 0.03, Exposure 0. SW Mirror Over has no View (it
-always looks at the back wall), sets Exposure +5/6 stop, and adds Clip As Surface and Mix 100%.
+always looks at the back wall), sets Exposure +2/3 stop, and adds Clip As Surface and Mix 100%.
 
 ---
 
@@ -170,8 +172,8 @@ whole picture never went over the line in any of these):
 | Sync, Bar, Glide 1, 90°, 120 BPM | 20 mm facets, lamp 0.5 m below | +4 | 7, **over** |
 
 SW Mirror Over measured the same way over Resolume's 33 demo clips: at 5 rpm with the 20 cm ball,
-10 mm facets and the lamp at 1.1 m at +4 stops, 2 of the 33 went over the line (8); at its own
-Exposure, +5/6 stop, those two measured 0. With the lamp 0.5 m below a 20 cm ball of 20 mm facets,
+10 mm facets and the lamp at 1.1 m at +4 stops, 2 of the 33 went over the line (8); at +5/6 stop,
+v0.1.0's default, those two measured 0 (v0.1.1's default, +2/3, is lower and wasn't measured). With the lamp 0.5 m below a 20 cm ball of 20 mm facets,
 Sync on the half beat at 240 BPM, 90° steps and Glide 1 at +4 stops, 7 of the 33 went over (up to
 18).
 
@@ -185,6 +187,10 @@ What keeps it within the guidance, in everything measured:
   360. With any glide the ball turns between steps, and Sync can turn it far faster than Free's
   5 rpm: 90° every half beat at 120 BPM is 60 rpm on average, and even 15° every half beat is
   10 rpm. With the lamp in close, keep Glide at 0, or the Step Angle small and the Step On slow.
+
+The table is v0.1.0's. In v0.1.1 the first row's setting (the 20 cm ball, the widest beam, the
+lamp in at 1.1 m, a dark room, full speed and +4 stops) still measures 10, over the line; every
+preset in Resolume's menu (below) measures 0, the Beat ones at 120 and 180 BPM as well.
 
 None of this is a substitute for warning your audience. The [browser
 demo](https://mirrorball-demo.stoatworks-labs.com/) opens on the defaults, which don't flash.
@@ -261,7 +267,7 @@ the edge of the lens.
 | **Room** | 6–30 m | 12 m | How wide the hall is; it's half as high. The ball hangs at three quarters of its height. |
 | **View** | Room, Wall | Room | SW Mirrorball only. Room looks into the hall from the front; Wall looks straight at the back wall. |
 | **Room Light** | 0–1 | 0.03 | Light on every surface besides the spots, as a fraction of white. |
-| **Exposure** | ±4 stops | 0 (+5/6 in the Over) | The camera's exposure. The spots are lux off a real lamp's flux; Exposure scales them. |
+| **Exposure** | ±4 stops | 0 (+2/3 in the Over) | The camera's exposure. The spots are lux off a real lamp's flux; Exposure scales them. |
 
 The picture is linear light, clamped at white, with no tone curve: a surface shows its colour ×
 (Room Light + its lux from the spots, scaled by Exposure).
@@ -274,20 +280,65 @@ SW Mirror Over is the same ball and lamp seen on the back wall, with two more co
 
 - **Clip As Surface** (the default): your clip is printed on the back wall and lit by the room and
   the spots. "The spots land on the clip." Where the clip is transparent there is no wall: its
-  alpha comes through, and nothing under a transparent pixel shows.
+  alpha comes through, and nothing under a transparent pixel shows. A soft edge is lit as the
+  opaque pixel beside it is, and never comes out brighter than its alpha (v0.1.0 could show a
+  bright fringe there).
 - **Clip As Gobo**: your clip, cropped square, is the pin spot's gobo, so every spot carries a
   piece of it, or all of it with the lamp in close. Transparent is no light. The room is opaque
   wherever Mix shows it.
 - **Mix**: 0 hands the clip straight back, untouched.
 
-Its **Exposure default is +5/6 stop**, set from Resolume's 33 demo clips: the largest, in
+Its **Exposure default is +2/3 stop**, set from Resolume's 33 demo clips: the largest, in
 sixth-stop steps, at which the spots blow no more than 1% of the median clip's spot-lit pixels
-out to white. At it a spot shows the median clip at about three quarters of its own brightness.
+out to white. It was +5/6 in v0.1.0. v0.1.1 takes the clip as Resolume hands it over,
+premultiplied, and the same rule, measured again, gave a sixth of a stop less.
 
 ![Resolume's IntoTheGlow_02 clip, a copper four-pointed star of neon tubes, seen only through a field of small round spots of light: inside each spot the clip shows in its own colour, copper at the edges and lilac in the middle; between the spots the clip is nearly black](over.png)
 
 *SW Mirror Over on its defaults, from the offline harness, with Resolume's bundled
 `IntoTheGlow_02` as the clip.*
+
+---
+
+## Presets in Resolume's preset menu
+
+From v0.1.1 Resolume's own preset menu, the dropdown at the top of the panel, has nine.
+Neither plugin has a Preset control of its own, so these are the only presets.
+
+**SW Mirrorball** has five:
+
+- **Ballroom Waltz**: a 60 cm ball turning slowly (0.5 rpm), white, the lamp 5 m off, in an
+  18 m hall, half a stop up.
+- **Amber Lounge**: a 40 cm ball of 7 mm glass at 1.5 rpm, an amber 8° beam 3 m away and 20° up,
+  a 10 m room seen on the back wall (View Wall), Room Light 5%.
+- **Star Gobo Close-up**: the lamp in at 1 m behind the ball (Bearing 165°) with the Star gobo,
+  Cyan, 14 mm facets, on the Wall view: every spot a whole, mirrored star, a stop up.
+- **Beat Steps**: Motor Sync, 15° on every beat with half a beat's glide, Magenta.
+- **Worn Club Ball**: a 30 cm ball with 30% of its facets gone (Seed 7), turning backwards at
+  2 rpm, the Dots gobo in Green, the lamp 4 m off and 20° below, an 8 m room, a stop up.
+
+**SW Mirror Over** has four:
+
+- **Slow Spots**: white spots at 0.5 rpm on your clip, Room Light 8% so the clip reads between
+  them.
+- **Clip as the Gobo**: Clip As Gobo, the lamp in at 1 m behind the ball, so every spot carries
+  the whole clip; no room light, a stop up.
+- **Amber Sweep**: an amber 8° beam on 7 mm facets at 2 rpm, Room Light 15%.
+- **Beat Glints**: Motor Sync, 10° on every beat with a short glide (0.3), white, a stop up.
+
+SW Mirrorball's presets set every control. SW Mirror Over's leave **Mix** and Arena's own
+Opacity alone. Every preset sets **Step On**, **Step Angle** and **Glide**, but they only act
+with Motor on Sync, and **Seed** only acts with Missing above 0. None of them flashes: each
+measured 0 in every third of the picture and over the whole of it, the Beat ones at 120 and
+180 BPM as well.
+
+There's nothing to install. The first time Arena or Avenue loads a plugin, it writes its
+presets into `Documents/Resolume Arena/Presets/Sources/SW Mirrorball/` or
+`Documents/Resolume Arena/Presets/Video Effects/SW Mirror Over/` (Avenue's own folders in
+Avenue) before Resolume reads that folder, so they're there on the first launch. It only
+replaces a preset it wrote and you haven't changed: edit one and yours stays, delete one and it
+stays gone. Delete the whole folder to get them all back. Set `STOATWORKS_ARENA_PRESETS=off` to
+stop it writing anything.
 
 ---
 
@@ -307,6 +358,21 @@ cone–plane ellipse, one facet's light over a plane against what it intercepted
 ceiling running round circles at the motor's rate, which piece of the gobo each spot carries and
 that it is mirrored, and the missing facets against the CPU's hash.
 
+**The governor** (from v0.1.1) keeps a slow machine from stalling. It times the light pass on
+the GPU, reading each timing back a frame or more later so no frame ever waits for it, and aims
+to keep that pass under 10 ms. When a frame would run over, the light is drawn on a coarser
+grid, up to 32 times coarser each way but never under 67 rows, and scaled back up: SW
+Mirrorball draws its whole picture coarse; SW Mirror Over draws only the light coarse and keeps
+your clip at full resolution. When there's time again it returns to full resolution. On a
+renderer that names itself a software one it starts at the coarsest grid, because one full-size
+720p frame there took seconds. On a GPU like the one it was measured on it never leaves full
+resolution.
+
+**The clock.** A frame Resolume draws more than once (the preview, the output and a thumbnail
+all ask for the same instant) advances nothing. When the host's clock jumps, say a clip is
+retriggered, or the plugin switches from the wall clock it uses at first to Resolume's own, a
+Sync glide in flight carries on from where it was instead of snapping.
+
 ---
 
 ## Performance
@@ -316,15 +382,22 @@ frame, median of 120 frames after a warm-up:
 
 | | 720p | 1080p |
 | --- | --- | --- |
-| SW Mirrorball, the defaults | 0.67 ms | 1.21 ms |
-| SW Mirrorball, View Wall | 0.53 ms | 1.19 ms |
-| SW Mirrorball, 1 m ball of 103,702 facets, lamp in close | 3.18 ms | 6.84 ms |
-| SW Mirror Over, the defaults (Surface) | 0.54 ms | 1.21 ms |
-| SW Mirror Over, Gobo | 0.62 ms | 1.37 ms |
-| SW Mirror Over, 1 m ball of 103,702 facets, lamp in close | 3.38 ms | 7.79 ms |
+| SW Mirrorball, the defaults | 0.61 ms | 1.28 ms |
+| SW Mirrorball, View Wall | 0.58 ms | 1.25 ms |
+| SW Mirrorball, 1 m ball of 103,702 facets, lamp in close | 3.32 ms | 7.20 ms |
+| SW Mirror Over, the defaults (Surface) | 0.60 ms | 1.28 ms |
+| SW Mirror Over, Gobo | 0.67 ms | 1.43 ms |
+| SW Mirror Over, 1 m ball of 103,702 facets, lamp in close | 3.50 ms | 7.74 ms |
 
-The cost grows with the number of facets a pixel has to visit: a big ball of small facets with a
-wide beam in close is the worst case. Nothing was timed inside Resolume, at 4K, or on Windows.
+(v0.1.1, 5 December 2026.) The cost grows with the number of facets a pixel has to visit: a big
+ball of small facets with a wide beam in close is the worst case. Nothing was timed inside
+Resolume, at 4K, or on Windows.
+
+**On a software renderer** (no graphics card, or a virtual machine), v0.1.0 could take most of a
+minute over one 720p frame of that worst case, and a host could stop answering behind it. From
+v0.1.1 the governor draws coarser instead: measured on Apple's software renderer at 720p, the
+worst case's frames came down from 53 s to 0.65 s, and the slowest case it checks stays under
+1.5 s. The first few frames there still take 3–8 s: that's the renderer compiling the shaders.
 
 ---
 
@@ -358,6 +431,14 @@ patch. That's how a real pin spot on a mirror ball looks.
 **Spots near the top of the frame are long streaks.** They're landing on the ceiling at a
 grazing angle, as they do in a real hall.
 
+**The spots look soft or blocky on a slow machine.** That's the governor (see How it works): the
+light pass ran over its budget, so it's being drawn on a coarser grid. It goes back to full
+resolution by itself when there's time. A smaller Diameter, larger Facet Size or a narrower
+Beam makes each frame cheaper.
+
+**The first frames take seconds on a machine with no graphics card.** That's the software
+renderer compiling the shaders, once. After the first few frames it keeps up as well as it can.
+
 **The plugin draws nothing.** That's what a shader that won't compile looks like. The log has the
 error:
 
@@ -371,7 +452,9 @@ Windows  %LOCALAPPDATA%\mirrorball\logs\mirrorball.YYYY-MM-DD.log
 ## Known limits
 
 - **Run in Resolume only briefly**, on one layer over a still, in Arena 7.29.0 on a Mac and
-  7.27.1 on Windows (software rendering): nothing is known yet about a whole show, whether Sync's
+  7.27.1 on Windows (software rendering), both v0.1.0; v0.1.1 has only been loaded in Arena on
+  the Mac through its REST API, its presets listed and recalled. Nothing is known yet about a
+  whole show, whether Sync's
   steps land on Arena's beat (in Arena they were only seen to step), or how it performs there.
 - **SW Mirror Over's default Clip As is Surface**, not Gobo. Under Gobo at the defaults each spot
   carries a disc of your clip about a quarter of its width, so the picture is lost in tinted dots;
@@ -382,7 +465,7 @@ Windows  %LOCALAPPDATA%\mirrorball\logs\mirrorball.YYYY-MM-DD.log
   spots at all" above).
 - **Room Light 0.03 leaves your clip nearly black between the spots** in SW Mirror Over. That's
   a dark hall; raise it if you want the clip to read.
-- **The two plugins' Exposure defaults differ**: 0 in SW Mirrorball, +5/6 stop in SW Mirror Over,
+- **The two plugins' Exposure defaults differ**: 0 in SW Mirrorball, +2/3 stop in SW Mirror Over,
   where it was set from Resolume's demo clips.
 - **The grout is an assumption.** The facets have 10% grout between them, which takes 17% of the
   light, though the manufacturers' sheets describe their balls as gapless. No sheet gives a facet
@@ -400,7 +483,10 @@ Windows  %LOCALAPPDATA%\mirrorball\logs\mirrorball.YYYY-MM-DD.log
 - **It can flash** with a small ball, the lamp in close and a fast spin (see above).
 - **The inspector shows slider positions**, not metres or degrees. This guide gives the ranges and
   where the middle of each slider is.
-- **No presets** and no OpenFX version.
+- **The governor has only run in the offline harness**, on one Mac's GPU and on Apple's software
+  renderer, never inside Resolume on a slow machine.
+- **No Preset control** of its own (its presets are in Resolume's own menu) and no
+  OpenFX version.
 
 ---
 

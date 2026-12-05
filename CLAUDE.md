@@ -4,7 +4,7 @@ A mirror ball throwing a pin spot round the room, for Resolume Arena/Avenue, as 
 plugins from one core: thousands of flat facets, each reflecting one narrow lamp by the law
 of reflection, gathered per pixel; the clip as the spot's gobo; a slow motor, free-running
 in rpm or stepping on the beat. C++/GLSL, CMake MODULE → universal `.bundle` (macOS) +
-Windows `.dll` (never built). MIT.
+Windows `.dll` (built by CI and the release workflow). MIT.
 
 | | id | display name | bundle | type |
 | --- | --- | --- | --- | --- |
@@ -45,9 +45,9 @@ departs from it.
 - Everything: `OXBOW=… TMPDIR=… tools/verify.sh [BUILD_DIR]` (reserved-word and WebGL2
   greps, `glslc`, the submodule pin, a fresh universal build in `build-verify` with no
   warnings, both bundles through lipo, nm, plist, ad-hoc signature, `oxbow probe` and
-  `selftest`; every check below at two rasters; five on Apple's software renderer;
-  `--offline`; `--pipe` for both; Resolume's demo clips; the negative controls; 27
-  mutants; the sweep; the bench).
+  `selftest`; every check below at two rasters; six on Apple's software renderer, plus
+  `--swcost` there at 1280x720; `--offline`; `--pipe` for both; Resolume's demo clips; the
+  negative controls; 32 mutants; the sweep; the Arena presets; the bench).
 - **Set `OXBOW`** to a built `oxbow` binary, or verify **fails**: nothing else checks what
   a host reads off the bundle. Build it out of tree: `cmake -S ~/Projects/resolume/oxbow -B
   <scratch>/oxbow-build && cmake --build <scratch>/oxbow-build` (never inside ~/Projects).
@@ -61,12 +61,23 @@ departs from it.
   that it is mirrored), `--missing` (the missing facets are the CPU's hash; the light kept),
   `--cap` (169 candidates at most; the light the cap loses).
 - **The motor**: `--rate` (Free at any frame rate), `--clock` (a 499,000,000 ms host
-  clock), `--sync` (steps start on the host's beat, inside the frame).
-- **The rest**: `--alpha`, `--resize`, `--state`, `--names` (no GL), `--cues` (no GL),
-  `--layout` (no GL: the facet counts).
+  clock), `--sync` (steps start on the host's beat, inside the frame), `--repeat` (an
+  instant drawn three times is the picture drawn once), `--timejump` (the host's clock
+  back 10 s mid-glide holds the ball), `--clockswitch` (wall clock to host clock mid-glide,
+  no jump).
+- **The governor**: `--governor` (the factor rule offline; live on the GPU it stays at 1 and
+  matches the pinned picture; started coarse it comes back; the coarse path keeps the
+  light), `--swcost` (run it with `MBTEST_RENDERER=software --size 1280x720`: every frame
+  after the first 4 within 3x the Over at Mix 0 plus twice the budget; the first 4 are the
+  renderer compiling shaders and are only reported).
+- **The rest**: `--alpha` (the clip premultiplied, as Resolume hands it over), `--resize`,
+  `--state` (every piece of GL state GLState saves comes back, from a deliberately dirty
+  host, and the dirt changes no pixel), `--construct` (the first constructor under 1 ms,
+  no folder; InitGL makes the log folder), `--names` (no GL), `--cues` (no GL), `--layout`
+  (no GL: the facet counts).
 - `--offline` runs the no-GL checks and their negatives (what CI would run).
 - The checks can fail: `./build/mbtest --negative` (18 wrong models), `tools/mutate.sh`
-  (27 one-character mutants, each built arm64-only and run at 320x180 under a 600 s alarm;
+  (32 one-character mutants, each built arm64-only and run at 320x180 under a 600 s alarm;
   `ONLY=n` runs one).
 - No dead controls: `python3 tools/sweep.py --build build` (both plugins; `--bare` drops
   the per-control contexts and lists the controls that only act with another one set).
@@ -74,7 +85,27 @@ departs from it.
   `tools/clips.py sheet out.png` for a contact sheet.
 - Render cost: `./build/mbtest --bench` (720p and 1080p; no 4K on a shared machine).
 - `MBTEST_RENDERER=software` runs any of it on Apple's software renderer (slow; AGENTS.md
-  lists what passed there).
+  lists what passed there). The harness pins the governor at 1, so every picture check sees
+  the full-size gather; only `--governor` and `--swcost` let it run.
+- `MBTEST_TRACE=1` (test-only) prints `--governor`'s factor and cost per frame and
+  `--clockswitch`'s wall time, host time, phase and steps per frame.
+- Arena presets: `verify.sh`'s "Arena presets" step runs the kit's `build . --check`
+  (skipped, and said so, without the backend checkout; `ARENA_PRESETS_KIT` overrides the
+  path).
+
+## Arena presets
+- Nine, Arena-native (no Preset control): `presets/arena.json` holds the names and host
+  values (0..1, an option by name, Seed as its integer) and each plugin's `keep` list
+  (the Over keeps `Mix` and Arena's `Opacity`; the source keeps nothing).
+- Edit `presets/arena.json`, then from
+  `~/Projects/infrastructure/stoatworks-backend/resolume-presets` run
+  `python3 arena_presets.py build <repo>` to write `presets/arena/**.xml`.
+  `cmake/ArenaPresets.cmake` compiles those in; `source/ArenaPresets.cpp` writes them into
+  Resolume's preset folders from the plugin's constructor, once per process, and only in
+  Arena or Avenue (`STOATWORKS_ARENA_PRESETS=off` stops it). `arena_presets.py harvest`
+  re-reads the control list from a running Arena into `presets/arena-schema.json`.
+- The demo's wasm leaves `ArenaPresets.cpp` out (`build-wasm.sh` and `check_shaders.py`
+  skip it) and the install call is guarded by `#if !defined( __EMSCRIPTEN__ )`.
 
 ## Notes
 - **Units.** Metres; x right, y up, z toward the camera; the ball's centre is the origin,
@@ -115,7 +146,9 @@ departs from it.
 - Run in Resolume only on one layer over a still: Arena 7.29.0 on a Mac (by REST, 2026-11-18)
   and Arena 7.27.1 on win-lab (the fleet's Arena gate, software rendering). Never in a show;
   Sync was seen to step in Arena, not checked against its beat there.
-- No OpenFX port, no presets. The user guide is `docs/USER-GUIDE.md` (the website builds its
+- v0.1.1 has only been loaded in Arena 7.29 on the Mac by REST (2026-12-05): every preset
+  listed, recalled exactly and drawn as a still. v0.1.1 on Windows: WINDOWS_PENDING.
+- No OpenFX port. The user guide is `docs/USER-GUIDE.md` (the website builds its
   page and PDF from it); its "Flashing" section has the measured flash rates.
 
 ## Browser demo
@@ -144,4 +177,5 @@ departs from it.
     ~/Library/Logs/mirrorball/mirrorball.YYYY-MM-DD.log
     %LOCALAPPDATA%\mirrorball\logs\mirrorball.YYYY-MM-DD.log
 
-`MIRRORBALL_LOG_DIR` overrides the folder.
+`MIRRORBALL_LOG_DIR` overrides the folder. The folder is made with mkdir(2), one component
+at a time, in InitGL only: never in a constructor, and never through a shell.
