@@ -147,7 +147,7 @@ departs from it.
   and Arena 7.27.1 on win-lab (the fleet's Arena gate, software rendering). Never in a show;
   Sync was seen to step in Arena, not checked against its beat there.
 - v0.1.1 has only been loaded in Arena 7.29 on the Mac by REST (2026-12-05): every preset
-  listed, recalled exactly and drawn as a still. v0.1.1 on Windows: WINDOWS_PENDING.
+  listed, recalled exactly and drawn as a still. v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded both plugins with every control as declared and listed and recalled all 9 presets exactly; the gate passed 15 checks and failed none.
 - No OpenFX port. The user guide is `docs/USER-GUIDE.md` (the website builds its
   page and PDF from it); its "Flashing" section has the measured flash rates.
 

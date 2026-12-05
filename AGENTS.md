@@ -212,7 +212,7 @@ presets' XML against `presets/arena.json`.
 **Not measured at all:** how the picture reads at a show, or anything in Resolume beyond one
 layer over a still (v0.1.0 in Arena on the Mac and on win-lab's software renderer) and v0.1.1's
 REST load on the Mac (every preset listed, recalled exactly and drawn as a still). v0.1.1 on
-Windows: WINDOWS_PENDING.
+Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded both plugins with every control as declared and listed and recalled all 9 presets exactly; the gate passed 15 checks and failed none.
 
 ## Each claim, its tolerance, and where the tolerance comes from
 
@@ -507,7 +507,7 @@ acts only with Missing above 0.
   preset 0.0 flashes/s in the worst third-of-the-picture patch and over the whole picture
   (the Beat presets at 120 and 180 BPM); the guide's flashing corner (20 cm ball, 12° beam,
   lamp 1.1 m, a dark 6 m room, 5 rpm, +4 stops) 5.0 flashes/s per patch, over the line, as
-  the guide says. v0.1.1 on Windows: WINDOWS_PENDING.
+  the guide says. v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded both plugins with every control as declared and listed and recalled all 9 presets exactly; the gate passed 15 checks and failed none.
 
 ## Open questions
 
@@ -529,6 +529,6 @@ acts only with Missing above 0.
   load on the Mac. Nothing is known about Arena's beat reaching it, or how it reads at a
   show. The governor has never run inside Resolume on a slow machine.
 - **Windows**: v0.1.0 built in CI and ran in Arena on win-lab's software renderer; v0.1.1 on
-  Windows: WINDOWS_PENDING.
+  Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded both plugins with every control as declared and listed and recalled all 9 presets exactly; the gate passed 15 checks and failed none.
 - **Two of the Over's presets (Slow Spots, Amber Sweep) set Exposure +5/6**, v0.1.0's
   default, a sixth of a stop over v0.1.1's measured one. A look, not a measurement.

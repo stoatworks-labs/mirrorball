@@ -47,7 +47,7 @@ left wall is the pin spot's own light passing the ball, with the ball's shadow i
 > with the declared defaults and render, and every control the checks could move changes the
 > picture. v0.1.1 has been loaded in Arena 7.29 on the Mac through its REST API, which listed and
 > recalled every preset in its menu and drew each as a still; nobody has watched it moving there.
-> v0.1.1 on Windows: WINDOWS_PENDING. It has **never been in a show**.
+> v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded both plugins with every control as declared and listed and recalled all 9 presets exactly; the gate passed 15 checks and failed none. It has **never been in a show**.
 > The facets' layout, the pin spot's lens and its brightness are assumptions (see [Known
 > limits](#known-limits)). Try it on a spare layer before you put it in a show.
 >

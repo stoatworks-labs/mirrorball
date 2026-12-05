@@ -261,7 +261,7 @@ onto the wall.
 its menu, recalled each one exactly, and drew each as a still on a test picture. Nobody has
 watched them moving in Arena.
 
-**v0.1.1 on Windows**: WINDOWS_PENDING.
+**v0.1.1 on Windows**: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded both plugins with every control as declared and listed and recalled all 9 presets exactly; the gate passed 15 checks and failed none.
 
 **v0.1.0 on Windows**, in Arena 7.27.1 on win-lab (software rendering, Mesa llvmpipe, no GPU),
 with the x64 DLLs the release workflow built from this source, the fleet's Arena gate passed
@@ -362,7 +362,7 @@ keeping it safe" has the table and what keeps it under the line.
   checked against the beat; the harness checks the beat against a faked SetBeatInfo. Its
   cost was measured only offline.
 - **Windows.** v0.1.0 ran in Arena on software rendering only. v0.1.1 on Windows:
-  WINDOWS_PENDING.
+  Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded both plugins with every control as declared and listed and recalled all 9 presets exactly; the gate passed 15 checks and failed none.
 - **The governor in Resolume.** It has only run in the harness, on this Mac's GPU (where it
   stays at full resolution) and on Apple's software renderer. The 3–8 s of shader compiling
   on a software renderer's first frames is still there.
